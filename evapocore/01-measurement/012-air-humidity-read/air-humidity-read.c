@@ -1,19 +1,22 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/**
+ * @file  air-humidity-read.c
+ * @brief Recording instant relative humidity values ​​into `HumiditySample` struct.
+ */
 
 #include <stdint.h>
 #include <stddef.h>
+
 #include "air-humidity-read.h"
 #include "../../02-providers/023-time/time-provider.h"
 
-/* PC mock */
-#define SENSOR_MOCK_INSTANT_RH_PCT        (70.0)
-#define SENSOR_DEFAULT_INSTANT_RH_PCT     (70.0)
-#define SENSOR_HUMIDITY_DEFAULT_TIMESTAMP (0U)
+/* Simulated relative humidity: 70.00 %RH (in 0.01 %RH). */
+#define HUMIDITY_SENSOR_MOCK_INSTANT   ((uint16_t)7000)
 
-Status SensorHumidity_ReadInstant(AirHumiditySample *out_sample) {
-    if (out_sample == NULL) {
+Status Humidity_ReadInstant(HumiditySample *humidity_sample) {
+    if (humidity_sample == NULL) {
         return STATUS_NULL_POINTER;
     }
 
@@ -24,21 +27,9 @@ Status SensorHumidity_ReadInstant(AirHumiditySample *out_sample) {
         return time_status;
     }
 
-    out_sample->RH_pct    = SENSOR_MOCK_INSTANT_RH_PCT;
-    out_sample->timestamp = timestamp;
-    out_sample->source    = SENSOR_VALUE_MEASURED;
-
-    return STATUS_OK;
-}
-
-Status SensorHumidity_ReadDefault(AirHumiditySample *out_sample) {
-    if (out_sample == NULL) {
-        return STATUS_NULL_POINTER;
-    }
-
-    out_sample->RH_pct    = SENSOR_DEFAULT_INSTANT_RH_PCT;
-    out_sample->timestamp = SENSOR_HUMIDITY_DEFAULT_TIMESTAMP;
-    out_sample->source    = SENSOR_VALUE_DEFAULT;
+    humidity_sample->relative_humidity_centi_pct = HUMIDITY_SENSOR_MOCK_INSTANT;
+    humidity_sample->timestamp_utc_s             = timestamp;
+    humidity_sample->source                      = VALUE_SOURCE_SIMULATED;
 
     return STATUS_OK;
 }

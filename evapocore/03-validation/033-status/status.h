@@ -1,36 +1,41 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
 
-#ifndef FAO56_STATUS_H
-#define FAO56_STATUS_H
+/**
+ * @file  status.h
+ * @brief Operation execution status definitions and string conversion.
+ */
+
+#ifndef EVAPOCORE_STATUS_H
+#define EVAPOCORE_STATUS_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* A set of states for use in all modules */
+/** @brief Status codes returned by operations. */
 typedef enum {
-    STATUS_OK = 0,
-    STATUS_NULL_POINTER,
-    STATUS_INVALID_VALUE,
-    STATUS_UNAVAILABLE,
-    STATUS_INTERNAL_ERROR
+    STATUS_OK = 0,          /**< Operation completed successfully. */
+    STATUS_NULL_POINTER,    /**< Required pointer argument is NULL. */
+    STATUS_INVALID_VALUE,   /**< Parameter value is out of range or invalid. */
+    STATUS_UNAVAILABLE,     /**< Resource or service is currently unavailable. */
+    STATUS_INTERNAL_ERROR   /**< Unexpected internal failure occurred. */
 } Status;
 
 /**
- * @brief Returns a human-readable name for a Status value.
+ * @brief Returns the `Status` as a string.
  *
- * @param[in] status A Status value. Values not matching any defined
- *                   enumerator are returned as "STATUS_UNKNOWN".
+ * @param[in] status A `Status` value. Values not matching any defined
+ *                   enumerator are returned as "UNKNOWN STATUS".
  *
- * @return A static string naming @p status, or "STATUS_UNKNOWN"
- *         for an unrecognized value.
+ * @return "STATUS OK", "STATUS NULL POINTER", "STATUS INVALID VALUE",
+ *         "STATUS UNAVAILABLE", "STATUS INTERNAL ERROR", or
+ *         "UNKNOWN STATUS" for unrecognized values.
  */
-const char* Status_ToString(Status status);
+const char *Status_ToString(Status status);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* FAO56_STATUS_H */
+#endif /* EVAPOCORE_STATUS_H */

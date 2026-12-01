@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Tim Alexeenko
-# E-mail: <cloclacordis@proton.me>
+# SPDX-FileCopyrightText:  2026 Tim Alexeenko
 
 cmake_minimum_required(VERSION 3.28.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
@@ -23,9 +22,12 @@ list(REMOVE_ITEM EVAPOCORE_SOURCES
     "${EVAPOCORE_DIR}/02-providers/023-time/time-provider-host.c"
 )
 
-# Existing orchestration: keep the calculation/application logic unchanged
+# Platform-independent orchestration modules
 list(APPEND EVAPOCORE_SOURCES
     "${EVAPOCORE_DIR}/05-orchestration/daily-cycle.c"
+    "${EVAPOCORE_DIR}/05-orchestration/daily-cycle-acquisition.c"
+    "${EVAPOCORE_DIR}/05-orchestration/daily-cycle-calculation.c"
+    "${EVAPOCORE_DIR}/05-orchestration/daily-cycle-report.c"
 )
 
 set(PLATFORM_SOURCES

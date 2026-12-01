@@ -1,81 +1,108 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
 
+/** @file sunshine-lux-calc.c */
+
+#include <math.h>
 #include <stddef.h>
+#include <stdint.h>
+
 #include "sunshine-lux-calc.h"
 
-/**
- * @brief Classifies one illuminance sample as bright or not.
- *
- * Internal to this file; no NULL check on @p data - callers within
- * this file only invoke it with an already-validated pointer. The
- * comparison logic lives in exactly one place so that a future
- * calibration change (e.g. hysteresis) touches only this function.
- *
- * @param[in] data Accumulator holding the configured threshold.
- * @param[in] lux  Sample to classify [lux].
- *
- * @return true iff `lux >= data->threshold_lux`.
- *
- * @note   On the illuminance threshold, see illuminance-proxy.md.
- */
-static bool SunshineLux_IsBright(const SunshineLuxData* data, const double lux) {
+#define SECONDS_PER_DAY  (86400ULL)
+#define SECONDS_PER_HOUR (3600.0)
+
+static bool SunshineLux_IsBright(const SunshineLuxData *data, const double lux) {
     return lux >= data->threshold_lux;
 }
 
-Status SunshineLux_Init(SunshineLuxData* data, const double threshold_lux, const uint32_t sample_period_sec) {
+Status SunshineLux_Init(SunshineLuxData *data, const double threshold_lux,
+    const uint32_t sample_period_sec) {
     if (data == NULL) {
         return STATUS_NULL_POINTER;
     }
 
-    if ((threshold_lux <= 0.0) || (sample_period_sec == 0U)) {
+    if (!isfinite(threshold_lux)  || (threshold_lux <= 0.0) ||
+        (sample_period_sec == 0U) || ((uint64_t)sample_period_sec > SECONDS_PER_DAY)) {
         return STATUS_INVALID_VALUE;
     }
 
-    data->threshold_lux       = threshold_lux;
-    data->sample_period_sec   = sample_period_sec;
-    data->bright_samples      = 0U;
-    data->total_samples       = 0U;
-    data->n_hours             = 0.0;
-    data->has_any_samples     = false;
-    data->has_default_samples = false;
-    data->source              = SENSOR_VALUE_DEFAULT;
-    data->initialized         = true;
+    data->threshold_lux         = threshold_lux;
+    data->sample_period_sec     = sample_period_sec;
+    data->bright_samples        = 0U;
+    data->total_samples         = 0U;
+    data->n_hours               = 0.0;
+    data->has_simulated_samples = false;
+    data->initialized           = true;
+    data->finalized             = false;
+    data->source                = VALUE_SOURCE_UNAVAILABLE;
 
     return STATUS_OK;
 }
 
-Status SunshineLux_Update(SunshineLuxData* data, const double lux, const SensorValueSource source) {
+Status SunshineLux_Update(SunshineLuxData *data, const double lux,
+    const ValueSource source) {
     if (data == NULL) {
         return STATUS_NULL_POINTER;
     }
 
-    if (!data->initialized) {
-        return STATUS_INVALID_VALUE;
-    }
-
-    if ((source != SENSOR_VALUE_MEASURED) && (source != SENSOR_VALUE_DEFAULT)) {
+    if (!data->initialized || data->finalized || !isfinite(lux) || (lux < 0.0)    ||
+        ((source != VALUE_SOURCE_MEASURED) && (source != VALUE_SOURCE_SIMULATED)) ||
+        (data->total_samples == UINT32_MAX)) {
         return STATUS_INVALID_VALUE;
     }
 
     data->total_samples++;
-    data->has_any_samples = true;
 
     if (SunshineLux_IsBright(data, lux)) {
         data->bright_samples++;
     }
 
-    /* If at least one sample for the day was DEFAULT, the day's result is stored as DEFAULT until next ResetDay();
-     * used as a note: "Sensor had failures, daily data may be incomplete" */
-    if (source == SENSOR_VALUE_DEFAULT) {
-        data->has_default_samples = true;
+    if (source == VALUE_SOURCE_SIMULATED) {
+        data->has_simulated_samples = true;
     }
 
     return STATUS_OK;
 }
 
-Status SunshineLux_FinalizeDay(SunshineLuxData* data) {
+Status SunshineLux_FinalizeDay(SunshineLuxData *data) {
+    if (data == NULL) {
+        return STATUS_NULL_POINTER;
+    }
+
+    if (!data->initialized || data->finalized || (data->total_samples == 0U)) {
+        return STATUS_INVALID_VALUE;
+    }
+
+    const uint64_t observed_period_sec  =
+         (uint64_t)data->total_samples  * (uint64_t)data->sample_period_sec;
+
+    const uint64_t bright_period_sec    =
+         (uint64_t)data->bright_samples * (uint64_t)data->sample_period_sec;
+
+    if ((observed_period_sec  > SECONDS_PER_DAY)   ||
+        (bright_period_sec    > SECONDS_PER_DAY)   ||
+        (data->bright_samples > data->total_samples)) {
+        return STATUS_INVALID_VALUE;
+    }
+
+    const double n_hours = (double)bright_period_sec / SECONDS_PER_HOUR;
+
+    if (!isfinite(n_hours) || (n_hours > 24.0)) {
+        return STATUS_INVALID_VALUE;
+    }
+
+    data->n_hours = n_hours;
+
+    data->source = data->has_simulated_samples ?
+        VALUE_SOURCE_SIMULATED : VALUE_SOURCE_MEASURED;
+        
+    data->finalized = true;
+
+    return STATUS_OK;
+}
+
+Status SunshineLux_ResetDay(SunshineLuxData *data) {
     if (data == NULL) {
         return STATUS_NULL_POINTER;
     }
@@ -84,42 +111,12 @@ Status SunshineLux_FinalizeDay(SunshineLuxData* data) {
         return STATUS_INVALID_VALUE;
     }
 
-    /* Nothing to finalize without at least one sample */
-    if (!data->has_any_samples) {
-        return STATUS_INVALID_VALUE;
-    }
-
-    /* Convert accumulated bright samples to sunshine duration in hours;
-     * physical constraint: n <= 24 h; if bright_samples * sample_period_sec > 86400 sec,
-     * there is a configuration error: period too long or counter not reset at midnight *** * */
-    const double n = ((double)data->bright_samples * (double)data->sample_period_sec) / 3600.0;
-
-    /* Protective check: physically n should not exceed 24 hours */
-    if (n > 24.0) {
-        return STATUS_INVALID_VALUE; /* Don't overwrite n_hours, leave as 0.0 from Init/Reset */
-    }
-
-    data->n_hours = n;
-    data->source = data->has_default_samples ? SENSOR_VALUE_DEFAULT : SENSOR_VALUE_MEASURED;
-
-    return STATUS_OK;
-}
-
-Status SunshineLux_ResetDay(SunshineLuxData* data) {
-    if (data == NULL) {
-        return STATUS_NULL_POINTER;
-    }
-
-    if (!data->initialized) {
-        return STATUS_INVALID_VALUE;
-    }
-
-    data->bright_samples       = 0U;
-    data->total_samples        = 0U;
-    data->n_hours              = 0.0;
-    data->has_any_samples      = false;
-    data->has_default_samples  = false;
-    data->source               = SENSOR_VALUE_DEFAULT;
+    data->bright_samples        = 0U;
+    data->total_samples         = 0U;
+    data->n_hours               = 0.0;
+    data->has_simulated_samples = false;
+    data->finalized             = false;
+    data->source                = VALUE_SOURCE_UNAVAILABLE;
 
     return STATUS_OK;
 }

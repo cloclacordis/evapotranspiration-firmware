@@ -1,18 +1,22 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/**
+ * @file  air-temperature-read.c
+ * @brief Recording instant air temperature values ​​into `TemperatureSample` struct.
+ */
 
 #include <stdint.h>
 #include <stddef.h>
+
 #include "air-temperature-read.h"
 #include "../../02-providers/023-time/time-provider.h"
 
-#define SENSOR_MOCK_INSTANT_C             (20.0)  /* Emulate air temperature measurement */
-#define SENSOR_DEFAULT_INSTANT_C          (20.0)  /* Use default value *** * * **** * ** */
-#define SENSOR_AIR_TEMP_DEFAULT_TIMESTAMP (0U)
+/* Simulated air temperature in 0.01 degC (20.00). */
+#define TEMPERATURE_SENSOR_MOCK_INSTANT   ((int32_t)2000)
 
-Status SensorTemperature_ReadInstant(TemperatureSample* out_sample) {
-    if (out_sample == NULL) {
+Status Temperature_ReadInstant(TemperatureSample *temperature_sample) {
+    if (temperature_sample == NULL) {
         return STATUS_NULL_POINTER;
     }
 
@@ -23,21 +27,9 @@ Status SensorTemperature_ReadInstant(TemperatureSample* out_sample) {
         return time_status;
     }
 
-    out_sample->instant_c = SENSOR_MOCK_INSTANT_C;
-    out_sample->timestamp = timestamp;
-    out_sample->source    = SENSOR_VALUE_MEASURED;
-
-    return STATUS_OK;
-}
-
-Status SensorTemperature_ReadDefault(TemperatureSample* out_sample) {
-    if (out_sample == NULL) {
-        return STATUS_NULL_POINTER;
-    }
-
-    out_sample->instant_c = SENSOR_DEFAULT_INSTANT_C;
-    out_sample->timestamp = SENSOR_AIR_TEMP_DEFAULT_TIMESTAMP;
-    out_sample->source    = SENSOR_VALUE_DEFAULT;
+    temperature_sample->temperature_centi_c = TEMPERATURE_SENSOR_MOCK_INSTANT;
+    temperature_sample->timestamp_utc_s     = timestamp;
+    temperature_sample->source              = VALUE_SOURCE_SIMULATED;
 
     return STATUS_OK;
 }

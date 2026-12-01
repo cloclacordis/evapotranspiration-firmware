@@ -1,6 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/** @file main.c */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -12,7 +13,9 @@
 #include <zephyr/kernel.h>
 
 #include "03-validation/033-status/status.h"
+
 #include "05-orchestration/daily-cycle.h"
+#include "05-orchestration/daily-cycle-report.h"
 
 #include "service-console.h"
 #include "rtc-service.h"
@@ -91,21 +94,24 @@ static void ExecuteDailyCycle(DailyResults *results) {
     Console_PrintCurrentTime();
 
     if (status != STATUS_OK) {
+        PrintTrace(&results->trace);
         (void)fprintf(stderr,
-                      "\nRunDailyCycle failed at %s: %s.\n", failed_step, Status_ToString(status));
+                      "\nRunDailyCycle failed at %s: %s.\n",
+                      failed_step, Status_ToString(status));
         return;
     }
 
     (void)printf(
         "\nRunDailyCycle OK\n"
         "Station date used by calculation: %04u-%02u-%02u\n\n",
-        (unsigned)results->date.year, (unsigned)results->date.month, (unsigned)results->date.day);
+        (unsigned)results->date.year, (unsigned)results->date.month,
+        (unsigned)results->date.day);
 
     PrintReport(results);
 }
 
 int main(void) {
-    (void)printf("\nEvapotranspiration Firmware | ZEPHYR 4.5 | STM32F446RE\n");
+    (void)printf("\nEvapotranspiration Firmware | Zephyr RTOS 4.5.0 | STM32F446RE\n");
 
     StatusLed_Init();
 
@@ -120,7 +126,7 @@ int main(void) {
         if (Console_Poll()) {
             ExecuteDailyCycle(&results);
         } else {
-            /* RX is interrupt-driven, so sleeping does not lose UART bytes */
+            /* RX is interrupt-driven, so sleeping does not lose UART bytes. */
             k_sleep(K_MSEC(10));
         }
     }

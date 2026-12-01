@@ -45,6 +45,7 @@ The RTC must be set to UTC before a daily calculation can run. Install the commi
 
 ```bash
 source ~/zephyrproject/.venv/bin/activate
+cd ~/zephyrproject/applications/evapotranspiration-firmware
 python -m pip install -r tools/rtc/requirements.txt
 python tools/rtc/rtc-set.py --port /dev/ttyACM0
 ```

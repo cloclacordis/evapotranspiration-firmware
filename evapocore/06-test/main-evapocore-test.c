@@ -1,6 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/** @file main-evapocore-test.c */
 
 #include <time.h>
 #include <math.h>
@@ -31,6 +32,7 @@
 #include "../04-calculation/041-air-temperature-calc/air-temperature-calc.h"
 #include "../04-calculation/042-air-humidity-calc/air-humidity-calc.h"
 #include "../04-calculation/043-vapour-pressure-calc/vapour-pressure-calc.h"
+
 #include "../04-calculation/044-atmospheric-calc/atm-pressure-model.h"
 #include "../04-calculation/044-atmospheric-calc/psychrometric-calc.h"
 
@@ -43,7 +45,6 @@
 #include "../04-calculation/045-radiation-calc/net-radiation-calc.h"
 
 #include "../04-calculation/046-wind-speed-calc/wind-speed-calc.h"
-
 #include "../04-calculation/047-evapotranspiration-calc/eto-calc.h"
 
 /* *** Helper functions *** */
@@ -342,7 +343,7 @@ static void test_Calc_Ra_UninitializedDayData(void) {
                  rd.Ra_daily, 0.0, TEST_EPSILON_THRESHOLD);    /* Ra_daily must not have changed */
 }
 
-/* *** TC17-19: sunshine accumulator module SunshineLux *** */
+/* *** TC17-20: sunshine accumulator module SunshineLux *** */
 
 /* TC17: full sunshine day, 60 bright samples -> n = 1.0 h;
  * all samples above threshold: lux = 50000 > threshold = 20000; expected: bright_samples = 60, n_hours = 1.0 h */
@@ -356,7 +357,7 @@ static void test_SunshineLux_FullSunshine(void) {
     AssertStatus("SunshineLux_ResetDay", SunshineLux_ResetDay(&sd), STATUS_OK);
 
     for (uint32_t i = 0U; i < TEST_SAMPLE_PERIOD_SEC; ++i) {
-        Status s = SunshineLux_Update(&sd, 50000.0, SENSOR_VALUE_MEASURED);
+        Status s = SunshineLux_Update(&sd, 50000.0, VALUE_SOURCE_SIMULATED);
 
         if (s != STATUS_OK) {
             char msg[80];
@@ -376,10 +377,59 @@ static void test_SunshineLux_FullSunshine(void) {
     AssertDouble("n_hours", sd.n_hours, 1.0, TEST_TOLERANCE_VALUE);
 }
 
-/* TC18: no sunshine, 60 dark samples -> n = 0;
+/* TC18: invalid samples are rejected without changing accumulator state */
+static void test_SunshineLux_InvalidInputs(void) {
+    (void)printf("\n>>> TC18: %s\n", __func__);
+
+    SunshineLuxData sd;
+
+    AssertStatus("SunshineLux_Init(NaN threshold)",
+        SunshineLux_Init(&sd, NAN, TEST_SAMPLE_PERIOD_SEC), STATUS_INVALID_VALUE);
+
+    AssertStatus("SunshineLux_Init(valid)",
+        SunshineLux_Init(&sd, TEST_BRIGHT_LUX_THRESHOLD, TEST_SAMPLE_PERIOD_SEC), STATUS_OK);
+
+    AssertStatus("SunshineLux_Update(NaN)",
+        SunshineLux_Update(&sd, NAN, VALUE_SOURCE_MEASURED), STATUS_INVALID_VALUE);
+
+    AssertStatus("SunshineLux_Update(INFINITY)",
+        SunshineLux_Update(&sd, INFINITY, VALUE_SOURCE_MEASURED), STATUS_INVALID_VALUE);
+
+    AssertStatus("SunshineLux_Update(negative)",
+        SunshineLux_Update(&sd, -1.0, VALUE_SOURCE_MEASURED), STATUS_INVALID_VALUE);
+
+    AssertStatus("SunshineLux_Update(UNAVAILABLE source)",
+        SunshineLux_Update(&sd, 1000.0, VALUE_SOURCE_UNAVAILABLE), STATUS_INVALID_VALUE);
+
+    TEST_ASSERT_EQUAL_UINT32(0U, sd.total_samples);
+    TEST_ASSERT_EQUAL_UINT32(0U, sd.bright_samples);
+    TEST_ASSERT_EQUAL_INT(VALUE_SOURCE_UNAVAILABLE, sd.source);
+
+    AssertStatus("SunshineLux_FinalizeDay(empty)",
+        SunshineLux_FinalizeDay(&sd), STATUS_INVALID_VALUE);
+
+    AssertStatus("SunshineLux_Update(valid)",
+        SunshineLux_Update(&sd, 50000.0, VALUE_SOURCE_MEASURED), STATUS_OK);
+
+    AssertStatus("SunshineLux_FinalizeDay", SunshineLux_FinalizeDay(&sd), STATUS_OK);
+
+    TEST_ASSERT_EQUAL_INT(VALUE_SOURCE_MEASURED, sd.source);
+    TEST_ASSERT_TRUE(sd.finalized);
+
+    AssertStatus("SunshineLux_Update(after finalize)",
+        SunshineLux_Update(&sd, 50000.0, VALUE_SOURCE_MEASURED), STATUS_INVALID_VALUE);
+
+    AssertStatus("SunshineLux_ResetDay", SunshineLux_ResetDay(&sd), STATUS_OK);
+    
+    TEST_ASSERT_FALSE(sd.finalized);
+    TEST_ASSERT_EQUAL_UINT32(0U, sd.total_samples);
+    TEST_ASSERT_EQUAL_INT(VALUE_SOURCE_UNAVAILABLE, sd.source);
+}
+
+/* TC19: no sunshine, 60 dark samples -> n = 0;
  * all samples below threshold: lux = 1000 < threshold = 20000; expected: bright_samples = 0, n_hours = 0 */
 static void test_SunshineLux_NoSunshine(void) {
-    (void)printf("\n>>> TC18: %s\n", __func__);
+    (void)printf("\n>>> TC19: %s\n", __func__);
 
     SunshineLuxData sd;
 
@@ -388,7 +438,7 @@ static void test_SunshineLux_NoSunshine(void) {
     AssertStatus("SunshineLux_ResetDay", SunshineLux_ResetDay(&sd), STATUS_OK);
 
     for (uint32_t i = 0U; i < TEST_SAMPLE_PERIOD_SEC; ++i) {
-        Status s = SunshineLux_Update(&sd, 1000.0, SENSOR_VALUE_MEASURED);
+        Status s = SunshineLux_Update(&sd, 1000.0, VALUE_SOURCE_SIMULATED);
 
         if (s != STATUS_OK) {
             char msg[80];
@@ -408,9 +458,9 @@ static void test_SunshineLux_NoSunshine(void) {
     AssertDouble("n_hours", sd.n_hours, 0.0, TEST_EPSILON_THRESHOLD);
 }
 
-/* TC19: mixed day, 30 bright + 30 dark -> n = 0.5 h */
+/* TC20: mixed day, 30 bright + 30 dark -> n = 0.5 h */
 static void test_SunshineLux_MixedDay(void) {
-    (void)printf("\n>>> TC19: %s\n", __func__);
+    (void)printf("\n>>> TC20: %s\n", __func__);
 
     SunshineLuxData sd;
 
@@ -420,24 +470,24 @@ static void test_SunshineLux_MixedDay(void) {
 
     for (uint32_t i = 0U; i < 30U; ++i) {
         AssertStatus("Update(bright)",
-                     SunshineLux_Update(&sd, 50000.0, SENSOR_VALUE_MEASURED), STATUS_OK);
+                     SunshineLux_Update(&sd, 50000.0, VALUE_SOURCE_SIMULATED), STATUS_OK);
     }
 
     for (uint32_t i = 0U; i < 30U; ++i) {
         AssertStatus("Update(dark)",
-                     SunshineLux_Update(&sd, 1000.0, SENSOR_VALUE_MEASURED), STATUS_OK);
+                     SunshineLux_Update(&sd, 1000.0, VALUE_SOURCE_SIMULATED), STATUS_OK);
     }
 
     AssertStatus("SunshineLux_FinalizeDay", SunshineLux_FinalizeDay(&sd), STATUS_OK);
     AssertDouble("n_hours", sd.n_hours, 0.5, TEST_TOLERANCE_VALUE);
 }
 
-/* *** TC20-24: solar radiation Rs, Rso *** */
+/* *** TC21-25: solar radiation Rs, Rso *** */
 
-/* TC20: FAO56 ex. 10, Rio de Janeiro, 15 May (J = 135);
+/* TC21: FAO56 ex. 10, Rio de Janeiro, 15 May (J = 135);
  * reference: Ra = 25.1, N = 10.9 h, n = 7.1 h -> Rs = 14.5, Rso = 18.8 MJ m-2 day-1 */
 static void test_SolarRadiation_FAO56_ex10(void) {
-    (void)printf("\n>>> TC20: %s\n", __func__);
+    (void)printf("\n>>> TC21: %s\n", __func__);
 
     LocationData loc;
 
@@ -475,9 +525,9 @@ static void test_SolarRadiation_FAO56_ex10(void) {
     AssertDouble("Rso [MJ m-2 day-1]",  rsd.Rso_daily, TEST_EX10_RSO_EXPECTED, TOL_RSO);
 }
 
-/* TC21: polar night -> Rs = 0, Rso = 0 */
+/* TC22: polar night -> Rs = 0, Rso = 0 */
 static void test_SolarRadiation_PolarNight(void) {
-    (void)printf("\n>>> TC21: %s\n", __func__);
+    (void)printf("\n>>> TC22: %s\n", __func__);
 
     LocationData loc;
 
@@ -508,9 +558,9 @@ static void test_SolarRadiation_PolarNight(void) {
     AssertDouble("Rso", rsd.Rso_daily, 0.0, TEST_EPSILON_THRESHOLD);
 }
 
-/* TC22: limit n > N; result: Rs = (as + bs * 1.0) * Ra = 0.75 * Ra */
+/* TC23: limit n > N; result: Rs = (as + bs * 1.0) * Ra = 0.75 * Ra */
 static void test_SolarRadiation_NClampedToN(void) {
-    (void)printf("\n>>> TC22: %s\n", __func__);
+    (void)printf("\n>>> TC23: %s\n", __func__);
 
     LocationData       loc; Location_Init(&loc);
     DayData            dd;  DayCalc_Init(&dd);
@@ -533,9 +583,9 @@ static void test_SolarRadiation_NClampedToN(void) {
     AssertDouble("Rs limited", rsd.Rs_daily, 0.75 * rd.Ra_daily, TOL_RS);
 }
 
-/* TC23: invalid Angström coefficients, as + bs = 0.8 + 0.5 = 1.3 > 1.0 */
+/* TC24: invalid Angström coefficients, as + bs = 0.8 + 0.5 = 1.3 > 1.0 */
 static void test_SolarRadiation_InvalidAngstrom(void) {
-    (void)printf("\n>>> TC23: %s\n", __func__);
+    (void)printf("\n>>> TC24: %s\n", __func__);
 
     LocationData       loc; Location_Init(&loc);
     DayData            dd;  DayCalc_Init(&dd);
@@ -561,9 +611,9 @@ static void test_SolarRadiation_InvalidAngstrom(void) {
                  STATUS_INVALID_VALUE);
 }
 
-/* TC24: RaData & DayData uninitialized (initialized = false) */
+/* TC25: RaData & DayData uninitialized (initialized = false) */
 static void test_SolarRadiation_UninitializedData(void) {
-    (void)printf("\n>>> TC24: %s\n", __func__);
+    (void)printf("\n>>> TC25: %s\n", __func__);
 
     LocationData       loc; Location_Init(&loc);
     DayData            dd;  DayCalc_Init(&dd);  /* initialized = false */
@@ -583,11 +633,11 @@ static void test_SolarRadiation_UninitializedData(void) {
                  STATUS_INVALID_VALUE);
 }
 
-/* *** TC25-27: date provider & time emulation *** */
+/* *** TC26-28: date provider & time emulation *** */
 
-/* TC25: DateProvider_Read, basic functionality on PC */
+/* TC26: DateProvider_Read, basic functionality on PC */
 static void test_DateProvider_BasicPC(void) {
-    (void)printf("\n>>> TC25: %s\n", __func__);
+    (void)printf("\n>>> TC26: %s\n", __func__);
 
     DateData date;
     AssertStatus("DateProvider_Read", DateProvider_Read(&date), STATUS_OK);
@@ -611,15 +661,15 @@ static void test_DateProvider_BasicPC(void) {
                  date.year, (unsigned)date.month, (unsigned)date.day, j);
 }
 
-/* TC26: DateProvider_Read - NULL pointer */
+/* TC27: DateProvider_Read - NULL pointer */
 static void test_DateProvider_NullPointer(void) {
-    (void)printf("\n>>> TC26: %s\n", __func__);
+    (void)printf("\n>>> TC27: %s\n", __func__);
 
     AssertStatus("DateProvider_Read(NULL)",
                  DateProvider_Read(NULL), STATUS_NULL_POINTER);
 }
 
-/* TC27: real-time lux polling emulation
+/* TC28: real-time lux polling emulation
  *
  * Checks three properties independently:
  *   (a) accumulator correctly handles samples with real delays;
@@ -628,12 +678,12 @@ static void test_DateProvider_NullPointer(void) {
  *
  * 6 samples * 200 ms ≈ 1.2 s, this test adds ~1.2 s to the suite */
 static void test_SunshineLux_RealTimeEmulation(void) {
-    (void)printf("\n>>> TC27: %s\n", __func__);
+    (void)printf("\n>>> TC28: %s\n", __func__);
 
     const double emul_n_expected = 3.0 * (double)CONFIG_SAMPLE_PERIOD_SEC / 3600.0;
 
     SunshineLuxData   sd;
-    SunshineLuxSample lux_sample;
+    SunshineLuxSample sample;
     uint32_t          timestamps[TEST_EMUL_SAMPLES];
 
     AssertStatus("SunshineLux_Init",
@@ -648,22 +698,19 @@ static void test_SunshineLux_RealTimeEmulation(void) {
     clock_t clk_start = clock();
 
     for (uint32_t i = 0U; i < TEST_EMUL_SAMPLES; ++i) {
-        Status s = SensorLux_ReadInstant(&lux_sample);
-
-        if (s != STATUS_OK) {
-            (void)SensorLux_ReadDefault(&lux_sample);
-        }
+        const Status read_status = SunshineLux_ReadInstant(&sample);
+        AssertStatus("SunshineLux_ReadInstant", read_status, STATUS_OK);
 
         /* Controlled scenario: even -> bright, odd -> dark */
-        lux_sample.lux    = ((i % 2U) == 0U) ? TEST_EMUL_LUX_BRIGHT : TEST_EMUL_LUX_DARK;
-        lux_sample.source = SENSOR_VALUE_MEASURED;
-        timestamps[i]     = (uint32_t)lux_sample.timestamp;
+        sample.lux    = ((i % 2U) == 0U) ? TEST_EMUL_LUX_BRIGHT : TEST_EMUL_LUX_DARK;
+        sample.source = VALUE_SOURCE_SIMULATED;
+        timestamps[i]     = (uint32_t)sample.timestamp_utc_s;
 
         AssertStatus("SunshineLux_Update",
-                     SunshineLux_Update(&sd, lux_sample.lux, lux_sample.source), STATUS_OK);
+                     SunshineLux_Update(&sd, sample.lux, sample.source), STATUS_OK);
                      
         (void)printf("  [%u] lux = %.0f  bright = %u  ts = %u\n",
-                     (unsigned)i, lux_sample.lux, sd.bright_samples, timestamps[i]);
+                     (unsigned)i, sample.lux, sd.bright_samples, timestamps[i]);
                      
         SleepMs(TEST_EMUL_DELAY_MS);
     }
@@ -692,9 +739,9 @@ static void test_SunshineLux_RealTimeEmulation(void) {
                  elapsed_ms, TEST_EMUL_SAMPLES * TEST_EMUL_DELAY_MS);
 }
 
-/* *** TC28: Location_Init, initialized flag check *** */
+/* *** TC29: Location_Init, initialized flag check *** */
 static void test_Location_Init_InitializedFlag(void) {
-    (void)printf("\n>>> TC28: %s\n", __func__);
+    (void)printf("\n>>> TC29: %s\n", __func__);
 
     LocationData loc;
 
@@ -703,9 +750,9 @@ static void test_Location_Init_InitializedFlag(void) {
     AssertDouble("latitude_deg", loc.latitude_deg, CONFIG_LATITUDE_DEG, TOL_DEGREE);
 }
 
-/* *** TC29-32: net radiation, eq. 38, 39, 40 *** */
+/* *** TC30-33: net radiation, eq. 38, 39, 40 *** */
 
-/* TC29: FAO56 ex. 11 (Rnl) & ex. 12 (Rns, Rn), Rio de Janeiro, May;
+/* TC30: FAO56 ex. 11 (Rnl) & ex. 12 (Rns, Rn), Rio de Janeiro, May;
  *
  * inputs from ex. 11:
  * Tmax = 25.1C, Tmin = 19.1C, ea = 2.1 kPa;
@@ -714,7 +761,7 @@ static void test_Location_Init_InitializedFlag(void) {
  * checks:
  * STATUS_OK, Rns ≈ 11.1, Rnl ≈ 3.5, Rn ≈ 7.6 MJ m-2 day-1 */
 static void test_Calc_NetRadiation_FAO56_ex11_12(void) {
-    (void)printf("\n>>> TC29: %s\n", __func__);
+    (void)printf("\n>>> TC30: %s\n", __func__);
 
     /* Temperature: two readings set Tmax & Tmin */
     AirTemperatureData temp;
@@ -743,9 +790,9 @@ static void test_Calc_NetRadiation_FAO56_ex11_12(void) {
     AssertDouble("Rn  [MJ m-2 day-1]", net.Rn_daily,  TEST_EX12_RN_EXPECTED,  TOL_RN);
 }
 
-/* TC30: Calc_NetRadiation, STATUS_NULL_POINTER for each argument */
+/* TC31: Calc_NetRadiation, STATUS_NULL_POINTER for each argument */
 static void test_Calc_NetRadiation_NullPointer(void) {
-    (void)printf("\n>>> TC30: %s\n", __func__);
+    (void)printf("\n>>> TC31: %s\n", __func__);
 
     AirTemperatureData temp;  AirTemperature_Init(&temp);
     SolarRadiationData solar; SolarRadiation_Init(&solar);
@@ -761,11 +808,11 @@ static void test_Calc_NetRadiation_NullPointer(void) {
                  Calc_NetRadiation(&net,  &temp,  NULL,   2.0), STATUS_NULL_POINTER);
 }
 
-/* TC31: Calc_NetRadiation, STATUS_INVALID_VALUE when temp uninitialized;
+/* TC32: Calc_NetRadiation, STATUS_INVALID_VALUE when temp uninitialized;
  * AirTemperature_Init sets initialized = false;
  * without calling AirTemperature_Update temperature data is not ready */
 static void test_Calc_NetRadiation_UninitializedTemp(void) {
-    (void)printf("\n>>> TC31: %s\n", __func__);
+    (void)printf("\n>>> TC32: %s\n", __func__);
 
     AirTemperatureData temp;  AirTemperature_Init(&temp);   /* initialized = false */
     SolarRadiationData solar; SolarRadiation_Init(&solar);
@@ -780,9 +827,9 @@ static void test_Calc_NetRadiation_UninitializedTemp(void) {
                  Calc_NetRadiation(&net, &temp, &solar, 2.0), STATUS_INVALID_VALUE);
 }
 
-/* TC32: Calc_NetRadiation, STATUS_INVALID_VALUE for invalid ea (ea < 0 physically impossible, vapour pressure ≥ 0) */
+/* TC33: Calc_NetRadiation, STATUS_INVALID_VALUE for invalid ea (ea < 0 physically impossible, vapour pressure ≥ 0) */
 static void test_Calc_NetRadiation_InvalidEa(void) {
-    (void)printf("\n>>> TC32: %s\n", __func__);
+    (void)printf("\n>>> TC33: %s\n", __func__);
 
     AirTemperatureData temp;
     AirTemperature_Init(&temp);
@@ -802,12 +849,12 @@ static void test_Calc_NetRadiation_InvalidEa(void) {
                  Calc_NetRadiation(&net, &temp, &solar, -0.5), STATUS_INVALID_VALUE);
 }
 
-/* *** TC33-TC43: air humidity, atmospheric pressure, psychrometry, vapour pressure *** */
+/* *** TC34-TC44: air humidity, atmospheric pressure, psychrometry, vapour pressure *** */
 
-/* TC33: AirHumidity_Update, min/max/mean accumulation;
+/* TC34: AirHumidity_Update, min/max/mean accumulation;
  * two inputs: 82% (morning) & 54% (day) -> RHmax = 82, RHmin = 54, RHmean = 68 */
 static void test_AirHumidity_Update_MinMaxTracking(void) {
-    (void)printf("\n>>> TC33: %s\n", __func__);
+    (void)printf("\n>>> TC34: %s\n", __func__);
 
     AirHumidityData data;
     AirHumidity_Init(&data);
@@ -826,9 +873,9 @@ static void test_AirHumidity_Update_MinMaxTracking(void) {
     AssertDouble("RH_mean", data.RH_mean, TEST_RH_MEAN_EXPECTED,  TEST_TOLERANCE_VALUE);
 }
 
-/* TC34: AirHumidity_Update, NaN */
+/* TC35: AirHumidity_Update, NaN */
 static void test_AirHumidity_NaN(void) {
-    (void)printf("\n>>> TC34: %s\n", __func__);
+    (void)printf("\n>>> TC35: %s\n", __func__);
 
     AirHumidityData data;
     AirHumidity_Init(&data);
@@ -837,9 +884,9 @@ static void test_AirHumidity_NaN(void) {
                  AirHumidity_Update(&data, NAN, 0U), STATUS_INVALID_VALUE);
 }
 
-/* TC35: AirHumidity_Update, Infinity */
+/* TC36: AirHumidity_Update, Infinity */
 static void test_AirHumidity_Infinity(void) {
-    (void)printf("\n>>> TC35: %s\n", __func__);
+    (void)printf("\n>>> TC36: %s\n", __func__);
 
     AirHumidityData data;
     AirHumidity_Init(&data);
@@ -848,9 +895,9 @@ static void test_AirHumidity_Infinity(void) {
                  AirHumidity_Update(&data, INFINITY, 0U), STATUS_INVALID_VALUE);
 }
 
-/* TC36: AirHumidity_Update, RH = 150%, out of range [0, 100] */
+/* TC37: AirHumidity_Update, RH = 150%, out of range [0, 100] */
 static void test_AirHumidity_OutOfRange(void) {
-    (void)printf("\n>>> TC36: %s\n", __func__);
+    (void)printf("\n>>> TC37: %s\n", __func__);
 
     AirHumidityData data;
     AirHumidity_Init(&data);
@@ -859,9 +906,9 @@ static void test_AirHumidity_OutOfRange(void) {
                  AirHumidity_Update(&data, TEST_RH_OUT_OF_RANGE, 0U), STATUS_INVALID_VALUE);
 }
 
-/* TC37: Calc_PressureFromElevation, sea level: P = 101.3 kPa */
+/* TC38: Calc_PressureFromElevation, sea level: P = 101.3 kPa */
 static void test_Calc_PressureFromElevation_SeaLevel(void) {
-    (void)printf("\n>>> TC37: %s\n", __func__);
+    (void)printf("\n>>> TC38: %s\n", __func__);
 
     double P = 0.0;
     AssertStatus("Calc_PressureFromElevation(z = 0)",
@@ -870,9 +917,9 @@ static void test_Calc_PressureFromElevation_SeaLevel(void) {
     AssertDouble("P [kPa]", P, TEST_P_SEA_LEVEL_EXPECTED, TOL_P);
 }
 
-/* TC38: Calc_PressureFromElevation, FAO56 ex. 2: z = 1800 m -> P = 81.8 kPa */
+/* TC39: Calc_PressureFromElevation, FAO56 ex. 2: z = 1800 m -> P = 81.8 kPa */
 static void test_Calc_PressureFromElevation_FAO56_ex2(void) {
-    (void)printf("\n>>> TC38: %s\n", __func__);
+    (void)printf("\n>>> TC39: %s\n", __func__);
 
     double P = 0.0;
     AssertStatus("Calc_PressureFromElevation(z = 1800)",
@@ -881,9 +928,9 @@ static void test_Calc_PressureFromElevation_FAO56_ex2(void) {
     AssertDouble("P [kPa]", P, TEST_EX2_P_EXPECTED, TOL_P);
 }
 
-/* TC39: Calc_AtmosphericParameters, sea level: P = 101.3 -> γ ≈ 0.0674 */
+/* TC40: Calc_AtmosphericParameters, sea level: P = 101.3 -> γ ≈ 0.0674 */
 static void test_Calc_AtmosphericParameters_SeaLevel(void) {
-    (void)printf("\n>>> TC39: %s\n", __func__);
+    (void)printf("\n>>> TC40: %s\n", __func__);
 
     AtmosphericData atmos;
     AtmosphericData_Init(&atmos);
@@ -895,9 +942,9 @@ static void test_Calc_AtmosphericParameters_SeaLevel(void) {
     AssertDouble("gamma [kPa/C]",  atmos.gamma_kPa_per_C, TEST_GAMMA_SEA_LEVEL_EXPECTED, TOL_GAMMA);
 }
 
-/* TC40: Calc_AtmosphericParameters - FAO56 ex. 2: P = 81.8 -> γ = 0.054 */
+/* TC41: Calc_AtmosphericParameters - FAO56 ex. 2: P = 81.8 -> γ = 0.054 */
 static void test_Calc_AtmosphericParameters_FAO56_ex2(void) {
-    (void)printf("\n>>> TC40: %s\n", __func__);
+    (void)printf("\n>>> TC41: %s\n", __func__);
 
     AtmosphericData atmos;
     AtmosphericData_Init(&atmos);
@@ -909,9 +956,9 @@ static void test_Calc_AtmosphericParameters_FAO56_ex2(void) {
     AssertDouble("gamma [kPa/C]",  atmos.gamma_kPa_per_C, TEST_EX2_GAMMA_EXPECTED, TOL_GAMMA);
 }
 
-/* TC41: NULL pointer, Calc_PressureFromElevation & Calc_AtmosphericParameters */
+/* TC42: NULL pointer, Calc_PressureFromElevation & Calc_AtmosphericParameters */
 static void test_Calc_AtmosphericParameters_NullPointer(void) {
-    (void)printf("\n>>> TC41: %s\n", __func__);
+    (void)printf("\n>>> TC42: %s\n", __func__);
 
     AssertStatus("Calc_PressureFromElevation(NULL)",
                  Calc_PressureFromElevation(0.0, NULL),         STATUS_NULL_POINTER);
@@ -919,9 +966,9 @@ static void test_Calc_AtmosphericParameters_NullPointer(void) {
                  Calc_AtmosphericParameters(NULL, 101.3), STATUS_NULL_POINTER);
 }
 
-/* TC42: Calc_SaturationVapourPressure, FAO56 ex. 3 - e(24.5C) = 3.075 kPa, e(15.0C) = 1.705 kPa */
+/* TC43: Calc_SaturationVapourPressure, FAO56 ex. 3 - e(24.5C) = 3.075 kPa, e(15.0C) = 1.705 kPa */
 static void test_Calc_SaturationVapourPressure_FAO56_ex3(void) {
-    (void)printf("\n>>> TC42: %s\n", __func__);
+    (void)printf("\n>>> TC43: %s\n", __func__);
 
     double e_max = 0.0;
     double e_min = 0.0;
@@ -935,9 +982,9 @@ static void test_Calc_SaturationVapourPressure_FAO56_ex3(void) {
     AssertDouble("e(Tmin) [kPa]", e_min, TEST_EX3_E_TMIN_EXPECTED, TOL_E_SAT);
 }
 
-/* TC43: Calc_ActualVapourPressure, FAO56 ex. 5 - Tmin = 18C, Tmax = 25C, RHmax = 82%, RHmin = 54% -> ea = 1.70 kPa */
+/* TC44: Calc_ActualVapourPressure, FAO56 ex. 5 - Tmin = 18C, Tmax = 25C, RHmax = 82%, RHmin = 54% -> ea = 1.70 kPa */
 static void test_Calc_ActualVapourPressure_FAO56_ex5(void) {
-    (void)printf("\n>>> TC43: %s\n", __func__);
+    (void)printf("\n>>> TC44: %s\n", __func__);
 
     /* Temperature: two readings set Tmax & Tmin */
     AirTemperatureData temp;
@@ -963,13 +1010,13 @@ static void test_Calc_ActualVapourPressure_FAO56_ex5(void) {
     AssertDouble("ea [kPa]", ea, TEST_EX5_EA_EXPECTED, TOL_EA);
 }
 
-/* *** TC44-TC49: Wind speed (eq. 47) *** */
+/* *** TC45-TC50: Wind speed (eq. 47) *** */
 
-/* TC44: Calc_WindSpeedAt2m - normal path.
+/* TC45: Calc_WindSpeedAt2m - normal path.
  * FAO56 ann.2, tab.2.9 / eq.47 / ex. 14: uz = 3.2 m/s at z = 10 m -> u2 = 2.393 m/s.
  * Conversion factor: 4.87 / ln(672.58) = 4.87 / 6.511 ≈ 0.748 (matches tab.2.9). */
 static void test_Calc_WindSpeedAt2m_FAO56(void) {
-    (void)printf("\n>>> TC44: %s\n", __func__);
+    (void)printf("\n>>> TC45: %s\n", __func__);
 
     double u2 = 0.0;
 
@@ -978,11 +1025,11 @@ static void test_Calc_WindSpeedAt2m_FAO56(void) {
     AssertDouble("u2 [m/s]", u2, TEST_WIND_U2_EXPECTED, TOL_WIND_MS);
 }
 
-/* TC45: Calc_WindSpeedAt2m, at z = 2 m conversion factor ≈ 1.0;
+/* TC46: Calc_WindSpeedAt2m, at z = 2 m conversion factor ≈ 1.0;
  * numerator & denominator of eq. 47 match: ln(130.18) ≈ 4.869 ≈ 4.87;
  * if anemometer at 2 m (FAO standard), conversion does not change the value */
 static void test_Calc_WindSpeedAt2m_At2m(void) {
-    (void)printf("\n>>> TC45: %s\n", __func__);
+    (void)printf("\n>>> TC46: %s\n", __func__);
 
     double u2 = 0.0;
 
@@ -991,11 +1038,11 @@ static void test_Calc_WindSpeedAt2m_At2m(void) {
     AssertDouble("u2 ≈ uz at z = 2 m", u2, TEST_WIND_AT2M_EXPECTED, TOL_WIND_MS);
 }
 
-/* TC46: WindSpeed_Init + WindSpeed_Update * 3 -> min/max/mean accumulation; then eq. 47;
+/* TC47: WindSpeed_Init + WindSpeed_Update * 3 -> min/max/mean accumulation; then eq. 47;
  * samples: 2.0, 4.0, 3.0 m/s at z = 10 m;
  * expected: min = 2.0, max = 4.0, mean = 3.0; u2 = 3.0 * 0.748 = 2.244 m/s */
 static void test_WindSpeed_Update_Accumulation(void) {
-    (void)printf("\n>>> TC46: %s\n", __func__);
+    (void)printf("\n>>> TC47: %s\n", __func__);
 
     WindSpeedData data;
 
@@ -1028,9 +1075,9 @@ static void test_WindSpeed_Update_Accumulation(void) {
     AssertDouble("u2 [m/s]", u2, TEST_WIND_MEAN_U2_EXPECTED, TOL_WIND_MS);
 }
 
-/* TC47: NULL pointer, all three functions of the module */
+/* TC48: NULL pointer, all three functions of the module */
 static void test_WindSpeed_NullPointer(void) {
-    (void)printf("\n>>> TC47: %s\n", __func__);
+    (void)printf("\n>>> TC48: %s\n", __func__);
 
     double u2 = 0.0;
 
@@ -1044,11 +1091,11 @@ static void test_WindSpeed_NullPointer(void) {
     AssertDouble("u2 unchanged", u2, 0.0, TEST_EPSILON_THRESHOLD);
 }
 
-/* TC48: STATUS_INVALID_VALUE, all invalid input paths;
+/* TC49: STATUS_INVALID_VALUE, all invalid input paths;
  * speed: negative, NaN, INFINITY;
  * height: below 0.1 m (eq. 47 "degenerates") & above 200 m */
 static void test_Calc_WindSpeedAt2m_InvalidValues(void) {
-    (void)printf("\n>>> TC48: %s\n", __func__);
+    (void)printf("\n>>> TC49: %s\n", __func__);
 
     double u2 = 0.0;
 
@@ -1066,10 +1113,10 @@ static void test_Calc_WindSpeedAt2m_InvalidValues(void) {
                  STATUS_INVALID_VALUE);
 }
 
-/* TC49: WindSpeed_Update - height mismatch on repeated call; physically anemometer height is constant;
+/* TC50: WindSpeed_Update - height mismatch on repeated call; physically anemometer height is constant;
  * changing height signals a configuration error; after a rejected Update, data must remain untouched */
 static void test_WindSpeed_Update_HeightMismatch(void) {
-    (void)printf("\n>>> TC49: %s\n", __func__);
+    (void)printf("\n>>> TC50: %s\n", __func__);
 
     WindSpeedData data;
 
@@ -1092,12 +1139,12 @@ static void test_WindSpeed_Update_HeightMismatch(void) {
                                      "sample_count must not have increased after error");
 }
 
-/* *** TC50-TC58: evapotranspiration (eq. 6, eq. 56) *** */
+/* *** TC51-TC59: evapotranspiration (eq. 6, eq. 56) *** */
 
-/* TC50: Calc_ETo, normal path (G = 0, u2 = 2.0); composite scenario from FAO56 examples;
+/* TC51: Calc_ETo, normal path (G = 0, u2 = 2.0); composite scenario from FAO56 examples;
  * ETo = 0.7130 / 0.2579 = 2.764 mm/day (see test-config.h) */
 static void test_Calc_ETo_Normal(void) {
-    (void)printf("\n>>> TC50: %s\n", __func__);
+    (void)printf("\n>>> TC51: %s\n", __func__);
 
     double eto = 0.0;
 
@@ -1110,10 +1157,10 @@ static void test_Calc_ETo_Normal(void) {
     AssertDouble("ETo [mm/day]", eto, TEST_ETO_EXPECTED, TOL_ETO);
 }
 
-/* TC51: Calc_ETo, G ≠ 0 (accounting for daily soil heat flux);
+/* TC52: Calc_ETo, G ≠ 0 (accounting for daily soil heat flux);
  * tests the G parameter; Rn - G = 7.6 - 1.0 = 6.6 instead of 7.6; ETo = 2.535 mm/day */
 static void test_Calc_ETo_WithSoilHeatFlux(void) {
-    (void)printf("\n>>> TC51: %s\n", __func__);
+    (void)printf("\n>>> TC52: %s\n", __func__);
 
     double eto = 0.0;
 
@@ -1126,11 +1173,11 @@ static void test_Calc_ETo_WithSoilHeatFlux(void) {
     AssertDouble("ETo with G ≠ 0 [mm/day]", eto, TEST_ETO_G_NONZERO_EXPECTED, TOL_ETO);
 }
 
-/* TC52: Calc_ETo, calm/Stille (u2 = 0);
+/* TC53: Calc_ETo, calm/Stille (u2 = 0);
  * aerodynamic term vanishes: ETo = 0.408 * Δ * Rn / (Δ + γ) = 2.115 mm/day;
  * denominator with u2 = 0: Δ + γ * 1 > 0, no degeneration */
 static void test_Calc_ETo_CalmWind(void) {
-    (void)printf("\n>>> TC52: %s\n", __func__);
+    (void)printf("\n>>> TC53: %s\n", __func__);
 
     double eto = 0.0;
 
@@ -1143,10 +1190,10 @@ static void test_Calc_ETo_CalmWind(void) {
     AssertDouble("ETo in calm [mm/day]", eto, TEST_ETO_CALM_EXPECTED, TOL_ETO);
 }
 
-/* TC53: Calc_ETo, negative Rn, result clamped to 0;
+/* TC54: Calc_ETo, negative Rn, result clamped to 0;
  * with Rn = -5.0: numerator = -0.295 + 0.264 = -0.031 < 0 -> ETo ≈ -0.120 -> clamp to 0 */
 static void test_Calc_ETo_NegativeRn(void) {
-    (void)printf("\n>>> TC53: %s\n", __func__);
+    (void)printf("\n>>> TC54: %s\n", __func__);
 
     double eto = 0.0;
 
@@ -1159,9 +1206,9 @@ static void test_Calc_ETo_NegativeRn(void) {
     AssertDouble("ETo clamped to 0 [mm/day]", eto, TEST_ETO_NEGATIVE_EXPECTED, TOL_ETO);
 }
 
-/* TC54: Calc_ETo, NULL pointer & all STATUS_INVALID_VALUE paths */
+/* TC55: Calc_ETo, NULL pointer & all STATUS_INVALID_VALUE paths */
 static void test_Calc_ETo_Errors(void) {
-    (void)printf("\n>>> TC54: %s\n", __func__);
+    (void)printf("\n>>> TC55: %s\n", __func__);
 
     double eto = 0.0;
 
@@ -1202,9 +1249,9 @@ static void test_Calc_ETo_Errors(void) {
                  STATUS_INVALID_VALUE);
 }
 
-/* TC55: Calc_ETo, NaN on each parameter */
+/* TC56: Calc_ETo, NaN on each parameter */
 static void test_Calc_ETo_NaN(void) {
-    (void)printf("\n>>> TC55: %s\n", __func__);
+    (void)printf("\n>>> TC56: %s\n", __func__);
 
     double eto = 0.0;
 
@@ -1257,10 +1304,10 @@ static void test_Calc_ETo_NaN(void) {
                  STATUS_INVALID_VALUE);
 }
 
-/* TC56: Calc_ETc, normal path;
+/* TC57: Calc_ETc, normal path;
  * ETc = Kc * ETo = 1.15 * 2.764 = 3.179 mm/day */
 static void test_Calc_ETc_Normal(void) {
-    (void)printf("\n>>> TC56: %s\n", __func__);
+    (void)printf("\n>>> TC57: %s\n", __func__);
 
     double etc = 0.0;
 
@@ -1269,9 +1316,9 @@ static void test_Calc_ETc_Normal(void) {
     AssertDouble("ETc [mm/day]", etc, TEST_ETC_EXPECTED, TOL_ETC);
 }
 
-/* TC57: Calc_ETc, NULL pointer & invalid inputs */
+/* TC58: Calc_ETc, NULL pointer & invalid inputs */
 static void test_Calc_ETc_Errors(void) {
-    (void)printf("\n>>> TC57: %s\n", __func__);
+    (void)printf("\n>>> TC58: %s\n", __func__);
 
     double etc = 0.0;
 
@@ -1281,9 +1328,9 @@ static void test_Calc_ETc_Errors(void) {
     AssertStatus("kc < 0",      Calc_ETc(2.764, -0.5, &etc), STATUS_INVALID_VALUE);
 }
 
-/* TC58: Calc_ETc, NaN on each parameter */
+/* TC59: Calc_ETc, NaN on each parameter */
 static void test_Calc_ETc_NaN(void) {
-    (void)printf("\n>>> TC58: %s\n", __func__);
+    (void)printf("\n>>> TC59: %s\n", __func__);
 
     double etc = 0.0;
 
@@ -1333,6 +1380,7 @@ int main(void) {
     RUN_TEST(test_SunshineLux_FullSunshine);
     RUN_TEST(test_SunshineLux_NoSunshine);
     RUN_TEST(test_SunshineLux_MixedDay);
+    RUN_TEST(test_SunshineLux_InvalidInputs);
 
     /* Solar radiation */
     RUN_TEST(test_SolarRadiation_FAO56_ex10);

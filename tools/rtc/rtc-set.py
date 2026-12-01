@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Tim Alexeenko
-# E-mail: <cloclacordis@proton.me>
+# SPDX-FileCopyrightText:  2026 Tim Alexeenko
 
 #!/usr/bin/env python3
 """Set and verify the STM32 RTC from the host PC's UTC clock."""

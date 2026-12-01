@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Tim Alexeenko
-# E-mail: <cloclacordis@proton.me>
+# SPDX-FileCopyrightText:  2026 Tim Alexeenko
 
 cmake_minimum_required(VERSION 3.28.0)
 project(FAO56 C)
@@ -10,7 +9,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 option(ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
-### ## # Source code files # ## ###
+# Source code files.
 set(FAO56_SOURCES
         01-measurement/011-air-temperature-read/air-temperature-read.c
         01-measurement/011-air-temperature-read/air-temperature-read.h
@@ -48,6 +47,9 @@ set(FAO56_SOURCES
         03-validation/033-status/status.h
 
         03-validation/034-math-utils/math-utils.h
+
+        03-validation/035-daily-quality/daily-quality.c
+        03-validation/035-daily-quality/daily-quality.h
 
         04-calculation/041-air-temperature-calc/air-temperature-calc.c
         04-calculation/041-air-temperature-calc/air-temperature-calc.h
@@ -90,9 +92,17 @@ set(FAO56_SOURCES
 
         05-orchestration/daily-cycle.c
         05-orchestration/daily-cycle.h
+
+        05-orchestration/daily-cycle-internal.h
+
+        05-orchestration/daily-cycle-acquisition.c
+        05-orchestration/daily-cycle-calculation.c
+
+        05-orchestration/daily-cycle-report.c
+        05-orchestration/daily-cycle-report.h
 )
 
-### ## # Target 1: application binary [orchestration] # ## ###
+# Target 1: application binary (orchestration).
 add_executable(fao56_app
         ${FAO56_SOURCES}
         05-orchestration/main-evapocore.c
@@ -103,7 +113,7 @@ set_target_properties(fao56_app PROPERTIES C_EXTENSIONS OFF)
 target_compile_options(fao56_app PRIVATE -Wall -Wextra -Wpedantic
         -Wfloat-equal -Wconversion -Wshadow -Werror)
 
-### ## # Target 2: test binary # ## ###
+# Target 2: test binary.
 include(FetchContent)
 
 FetchContent_Declare(
@@ -137,8 +147,8 @@ if(ENABLE_SANITIZERS)
     )
 endif()
 
-### ## # Target 3: Gregorian conversion and the platform-independent time API tests;
-#### ### a deterministic TimeProvider_ReadTimestamp() test double # ### ### # ## ###
+# Target 3: Gregorian conversion and the platform-independent time API tests;
+# a deterministic `TimeProvider_ReadTimestamp()` test double .
 add_executable(fao56_time_test
         06-test/time-test.c
         03-validation/033-status/status.c
@@ -152,7 +162,7 @@ target_compile_options(fao56_time_test PRIVATE -Wall -Wextra -Wpedantic
         -Wfloat-equal -Wconversion -Wshadow -Werror)
 
 
-# CTest
+# CTest.
 enable_testing()
 add_test(NAME fao56_suite COMMAND fao56_test)
 add_test(NAME fao56_time_suite COMMAND fao56_time_test)

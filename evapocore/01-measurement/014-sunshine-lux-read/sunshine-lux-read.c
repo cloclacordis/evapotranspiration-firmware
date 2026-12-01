@@ -1,19 +1,22 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
 
-#include <stdint.h>
+/**
+ * @file  sunshine-lux-read.c
+ * @brief Recording instant illuminance values ​​into `SunshineLuxSample` struct.
+ */
+
 #include <stddef.h>
+#include <stdint.h>
+
 #include "sunshine-lux-read.h"
 #include "../../02-providers/023-time/time-provider.h"
 
-/* Mock values for "clear sky" conditions */
-#define SENSOR_MOCK_INSTANT_LUX      (55000.0)     /* Direct sunlight   */
-#define SENSOR_DEFAULT_INSTANT_LUX   (0.0)         /* No data available */
-#define SENSOR_LUX_DEFAULT_TIMESTAMP (0U)
+/* Host mock representing bright-sky conditions in lx. */
+#define SUNSHINE_MOCK_LUX (55000.0)
 
-Status SensorLux_ReadInstant(SunshineLuxSample* out_sample) {
-    if (out_sample == NULL) {
+Status SunshineLux_ReadInstant(SunshineLuxSample *lux_sample) {
+    if (lux_sample == NULL) {
         return STATUS_NULL_POINTER;
     }
 
@@ -24,21 +27,9 @@ Status SensorLux_ReadInstant(SunshineLuxSample* out_sample) {
         return time_status;
     }
 
-    out_sample->lux       = SENSOR_MOCK_INSTANT_LUX;
-    out_sample->timestamp = timestamp;
-    out_sample->source    = SENSOR_VALUE_MEASURED;
-
-    return STATUS_OK;
-}
-
-Status SensorLux_ReadDefault(SunshineLuxSample* out_sample) {
-    if (out_sample == NULL) {
-        return STATUS_NULL_POINTER;
-    }
-
-    out_sample->lux       = SENSOR_DEFAULT_INSTANT_LUX;
-    out_sample->timestamp = SENSOR_LUX_DEFAULT_TIMESTAMP;
-    out_sample->source    = SENSOR_VALUE_DEFAULT;
+    lux_sample->lux             = SUNSHINE_MOCK_LUX;
+    lux_sample->timestamp_utc_s = timestamp;
+    lux_sample->source          = VALUE_SOURCE_SIMULATED;
 
     return STATUS_OK;
 }

@@ -1,19 +1,22 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/**
+ * @file  atm-pressure-read.c
+ * @brief Recording instant atmospheric pressure values ​​into `PressureSample` struct.
+ */
 
 #include <stdint.h>
 #include <stddef.h>
+
 #include "atm-pressure-read.h"
 #include "../../02-providers/023-time/time-provider.h"
 
-/* PC mock */
-#define SENSOR_MOCK_P_KPA                 (101.3)
-#define SENSOR_DEFAULT_P_KPA              (101.3)  /* Standard sea-level pressure */
-#define SENSOR_PRESSURE_DEFAULT_TIMESTAMP (0U)
+/* Simulated atmospheric pressure: 101300 Pa (101.3 kPa). */
+#define PRESSURE_SENSOR_MOCK_INSTANT  ((uint32_t)101300)
 
-Status SensorPressure_ReadInstant(AtmPressureSample *out_sample) {
-    if (out_sample == NULL) {
+Status Pressure_ReadInstant(PressureSample *pressure_sample) {
+    if (pressure_sample == NULL) {
         return STATUS_NULL_POINTER;
     }
 
@@ -24,21 +27,9 @@ Status SensorPressure_ReadInstant(AtmPressureSample *out_sample) {
         return time_status;
     }
 
-    out_sample->P_kPa     = SENSOR_MOCK_P_KPA;
-    out_sample->timestamp = timestamp;
-    out_sample->source    = SENSOR_VALUE_MEASURED;
-
-    return STATUS_OK;
-}
-
-Status SensorPressure_ReadDefault(AtmPressureSample *out_sample) {
-    if (out_sample == NULL) {
-        return STATUS_NULL_POINTER;
-    }
-
-    out_sample->P_kPa     = SENSOR_DEFAULT_P_KPA;
-    out_sample->timestamp = SENSOR_PRESSURE_DEFAULT_TIMESTAMP;
-    out_sample->source    = SENSOR_VALUE_DEFAULT;
+    pressure_sample->pressure_pa     = PRESSURE_SENSOR_MOCK_INSTANT;
+    pressure_sample->timestamp_utc_s = timestamp;
+    pressure_sample->source          = VALUE_SOURCE_SIMULATED;
 
     return STATUS_OK;
 }

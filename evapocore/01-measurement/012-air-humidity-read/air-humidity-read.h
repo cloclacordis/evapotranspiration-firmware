@@ -1,6 +1,10 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/**
+ * @file  air-humidity-read.h
+ * @brief Instant relative air humidity measurement interface.
+ */
 
 #ifndef AIR_HUMIDITY_READ_H
 #define AIR_HUMIDITY_READ_H
@@ -10,45 +14,23 @@ extern "C" {
 #endif
 
 #include <stdint.h>
+
 #include "../../03-validation/033-status/status.h"
 #include "../../03-validation/031-value-source/value-source.h"
 
-/* Data structure for instant relative air humidity RH reading */
+/** @brief Stores an instant relative air humidity sample (0.01 %RH). */
 typedef struct {
-    double            RH_pct;     /* Relative air humidity [%] */
-    uint32_t          timestamp;  /* Timestamp [s]             */
-    SensorValueSource source;     /* Data source               */
-} AirHumiditySample;
+    uint16_t    relative_humidity_centi_pct;  /**< Relative air humidity in 0.01 %. */
+    uint32_t    timestamp_utc_s;              /**< Sample acquisition UTC timestamp in seconds. */
+    ValueSource source;                       /**< Origin or source of the humidity value. */
+} HumiditySample;
 
 /**
- * @brief Reads an instantaneous relative humidity value from the sensor.
- *
- * PC-mock implementation: always returns a fixed value
- * (SENSOR_MOCK_INSTANT_RH_PCT) with a live timestamp; fails only on
- * a NULL pointer.
- *
- * @param[out] out_sample Destination for the reading. Must not be NULL.
- *
- * @retval STATUS_OK           *out_sample is valid; `.source` is
- *                             SENSOR_VALUE_MEASURED.
- * @retval STATUS_NULL_POINTER out_sample was NULL.
- *
- * @note Pairs with SensorHumidity_ReadDefault().
+ * @brief Reads an instantaneous relative humidity value from the sensor adapter.
+ * @param[out] humidity_sample Pointer to the structure that stores a relative air humidity sample.
+ *                             Must not be NULL.
  */
-Status SensorHumidity_ReadInstant(AirHumiditySample *out_sample);
-
-/**
- * @brief Returns the fallback relative humidity reading.
- *
- * Fixed value (SENSOR_DEFAULT_INSTANT_RH_PCT), zero timestamp,
- * `.source` set to SENSOR_VALUE_DEFAULT.
- *
- * @param[out] out_sample Destination for the reading. Must not be NULL.
- *
- * @retval STATUS_OK           *out_sample is valid.
- * @retval STATUS_NULL_POINTER out_sample was NULL.
- */
-Status SensorHumidity_ReadDefault(AirHumiditySample *out_sample);
+Status Humidity_ReadInstant(HumiditySample *humidity_sample);
 
 #ifdef __cplusplus
 }

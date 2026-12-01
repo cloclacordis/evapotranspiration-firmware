@@ -1,16 +1,26 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/**
+ * @file  value-source.c
+ * @brief Input source values conversion into strings.
+ */
 
 #include "value-source.h"
 
-const char* SensorValueSource_ToString(const SensorValueSource source) {
-    switch (source) {
-        case SENSOR_VALUE_MEASURED:
-            return "MEASURED";
-        case SENSOR_VALUE_DEFAULT:
-            return "DEFAULT";
+const char *ValueSource_ToString(const ValueSource value_source) {
+    switch (value_source) {
+        case VALUE_SOURCE_MEASURED:
+            return "MEASURED VALUE SOURCE";
+        case VALUE_SOURCE_MODELLED:
+            return "MODELLED VALUE SOURCE";
+        case VALUE_SOURCE_ESTIMATED:
+            return "ESTIMATED VALUE SOURCE";
+        case VALUE_SOURCE_SIMULATED:
+            return "SIMULATED VALUE SOURCE";
+        case VALUE_SOURCE_UNAVAILABLE:
+            return "UNAVAILABLE VALUE SOURCE";
         default:
-            return "UNKNOWN";
+            return "UNKNOWN VALUE SOURCE";
     }
 }
