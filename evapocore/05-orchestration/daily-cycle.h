@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
 
-/** @file daily-cycle.h */
+/**
+ * @file  daily-cycle.h
+ * @brief Data exchanged by the synchronous (diagnostic) daily-cycle orchestration.
+ */
 
 #ifndef DAILY_CYCLE_H
 #define DAILY_CYCLE_H
@@ -11,55 +14,55 @@ extern "C" {
 #endif
 
 #include <stdint.h>
+#include <stdbool.h>
 
-#include "../01-measurement/011-air-temperature-read/air-temperature-read.h"
-#include "../01-measurement/012-air-humidity-read/air-humidity-read.h"
-#include "../01-measurement/013-atm-pressure-read/atm-pressure-read.h"
-#include "../01-measurement/014-sunshine-lux-read/sunshine-lux-read.h"
-#include "../01-measurement/015-wind-speed-read/wind-speed-read.h"
+#include "01-measurement/016-air-measurement-batch/air-measurement-batch.h"
 
-#include "../02-providers/021-date-provider/date-provider.h"
+#include "01-measurement/014-sunshine-lux-read/sunshine-lux-read.h"
+#include "01-measurement/015-wind-speed-read/wind-speed-read.h"
 
-#include "../03-validation/033-status/status.h"
-#include "../03-validation/031-value-source/value-source.h"
+#include "02-providers/021-date-provider/date-provider.h"
 
-#include "../04-calculation/041-air-temperature-calc/air-temperature-calc.h"
-#include "../04-calculation/042-air-humidity-calc/air-humidity-calc.h"
-#include "../04-calculation/044-atmospheric-calc/psychrometric-calc.h"
+#include "03-validation/033-status/status.h"
+#include "03-validation/031-value-source/value-source.h"
 
-#include "../04-calculation/045-radiation-calc/geolocation-calc.h"
-#include "../04-calculation/045-radiation-calc/day-in-year-calc.h"
-#include "../04-calculation/045-radiation-calc/sunshine-lux-calc.h"
+#include "04-calculation/041-air-temperature-calc/air-temperature-calc.h"
+#include "04-calculation/042-air-humidity-calc/air-humidity-calc.h"
+#include "04-calculation/044-atmospheric-calc/psychrometric-calc.h"
 
-#include "../04-calculation/045-radiation-calc/extrater-radiation-calc.h"
-#include "../04-calculation/045-radiation-calc/solar-radiation-calc.h"
-#include "../04-calculation/045-radiation-calc/net-radiation-calc.h"
+#include "04-calculation/045-radiation-calc/geolocation-calc.h"
+#include "04-calculation/045-radiation-calc/day-in-year-calc.h"
+#include "04-calculation/045-radiation-calc/sunshine-lux-calc.h"
 
-#include "../04-calculation/046-wind-speed-calc/wind-speed-calc.h"
+#include "04-calculation/045-radiation-calc/extrater-radiation-calc.h"
+#include "04-calculation/045-radiation-calc/solar-radiation-calc.h"
+#include "04-calculation/045-radiation-calc/net-radiation-calc.h"
+
+#include "04-calculation/046-wind-speed-calc/wind-speed-calc.h"
 
 /* Number of simulated illuminance samples in one host diagnostic run. */
 #define DAILY_CYCLE_MOCK_LUX_SAMPLE_COUNT (12U)
 
 typedef struct {
-    Status temperature_read_status;
-    Status humidity_read_status;
-    Status pressure_read_status;
-    Status pressure_model_status;
-    Status wind_read_status;
-    Status wind_fallback_status;
-    Status lux_read_status;
-    uint32_t lux_failed_sample_index;
+    Status            measurement_provider_status;
+    Status            temperature_sample_status;
+    Status            humidity_sample_status;
+    Status            pressure_sample_status;
+    Status            pressure_model_status;
+    Status            wind_read_status;
+    Status            wind_fallback_status;
+    Status            lux_read_status;
+    uint32_t          lux_failed_sample_index;
+    uint32_t          lux_sample_count;
+    bool              pressure_model_attempted;
     SunshineLuxSample lux_samples[DAILY_CYCLE_MOCK_LUX_SAMPLE_COUNT];
-    uint32_t lux_sample_count;
 } DailyCycleTrace;
 
 typedef struct {
-    TemperatureSample   t_sample;
+    AirMeasurementBatch air_measurements;
     AirTemperatureData  temperature_data;
-    HumiditySample      humidity_sample;
     AirHumidityData     humidity_data;
-    PressureSample      pressure_sample;
-    ValueSource         pressure_source;
+    ValueSource         pressure_input_source;
     AtmosphericData     atmos_data;
     WindSpeedSample     wind_sample;
     WindSpeedData       wind_data;
@@ -87,8 +90,13 @@ typedef struct {
 /**
  * @brief Runs one synchronous measurement and FAO-56 calculation cycle.
  *
- * The current host/diagnostic implementation uses simulated measurements.
- * It is not a continuous daily acquisition or a validated daily ETo result.
+ * The selected measurement provider supplies air temperature, humidity
+ * and pressure. Host builds use simulated samples; Zephyr builds use
+ * the configured platform provider.
+ *
+ * Wind and illuminance remain simulated in the current implementation.
+ * This cycle is diagnostic and does not represent a complete daily
+ * meteorological observation period.
  *
  * @param[out] results      Result and diagnostic storage. Must not be NULL.
  * @param[out] failed_step  Receives the failing operation name or "OK".

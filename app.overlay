@@ -1,22 +1,43 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/* file: app.overlay */
+
 #include <zephyr/dt-bindings/clock/stm32f4_clock.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
 
-/* External 32.768 kHz crystal */
+/* External 32.768 kHz crystal. */
 &clk_lse {
-    status = "okay";
+	status = "okay";
 };
 
-/* RTC clock configuration */
+/* RTC clock configuration. */
 &rtc {
-    clocks = <&rcc STM32_CLOCK(APB1, 28)>,
-             <&rcc STM32_SRC_LSE RTC_SEL(1)>;
+	clocks = <&rcc STM32_CLOCK(APB1, 28)>, <&rcc STM32_SRC_LSE RTC_SEL(1)>;
 
-    async-prescaler = <127>;
-    sync-prescaler  = <255>;
+	async-prescaler = <127>;
+	sync-prescaler = <255>;
 
-    status = "okay";
+	status = "okay";
 };
 
-/* RTC backup registers */
+/* RTC backup registers. */
 &bbram {
-    status = "okay";
+	status = "okay";
+};
+
+/* I2C1 PB8 & PB9 may conflict with same pins of CAN1. */
+&can1 {
+	status = "disabled";
+};
+
+/* Bosch BME280 sensor on I2C1. */
+&i2c1 {
+	clock-frequency = <I2C_BITRATE_STANDARD>;
+
+	bme280: bme280@76 {
+		compatible = "bosch,bme280";
+		reg = <0x76>;
+		status = "okay";
+	};
 };

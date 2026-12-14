@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
 
-/** @file main.c */
+/**
+ * @file  main.c
+ * @brief Initializes platform services and runs the diagnostic command loop.
+ */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -10,7 +13,11 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/sys/time_units.h>
+
 #include <zephyr/kernel.h>
+
+#include "01-measurement/016-air-measurement-batch/air-measurement-provider.h"
+#include "02-providers/023-time/time-provider.h"
 
 #include "03-validation/033-status/status.h"
 
@@ -26,17 +33,21 @@
 #error "The selected board must provide the led0 Devicetree alias"
 #endif
 
-static const struct gpio_dt_spec s_status_led = GPIO_DT_SPEC_GET(STATUS_LED_NODE, gpios);
+static const struct gpio_dt_spec s_status_led =
+    GPIO_DT_SPEC_GET(STATUS_LED_NODE, gpios);
+
 static bool s_status_led_ready;
 
 static void StatusLed_Init(void) {
+
     if (!gpio_is_ready_dt(&s_status_led)) {
         (void)printf("WARNING: status LED GPIO controller is not ready.\n");
         s_status_led_ready = false;
         return;
     }
 
-    const int ret = gpio_pin_configure_dt(&s_status_led, GPIO_OUTPUT_INACTIVE);
+    const int ret =
+        gpio_pin_configure_dt(&s_status_led, GPIO_OUTPUT_INACTIVE);
 
     if (ret < 0) {
         (void)printf("WARNING: status LED configuration failed: %d\n", ret);
@@ -48,11 +59,13 @@ static void StatusLed_Init(void) {
 }
 
 static void StatusLed_Set(const bool active) {
+
     if (!s_status_led_ready) {
         return;
     }
 
-    const int ret = gpio_pin_set_dt(&s_status_led, active ? 1 : 0);
+    const int ret =
+        gpio_pin_set_dt(&s_status_led, active ? 1 : 0);
 
     if (ret < 0) {
         (void)printf("WARNING: status LED update failed: %d\n", ret);
@@ -61,6 +74,7 @@ static void StatusLed_Set(const bool active) {
 }
 
 static void ExecuteDailyCycle(DailyResults *results) {
+
     const RTCState rtc_state = RTC_GetState();
 
     if (rtc_state != RTC_STATE_TRUSTED) {
@@ -86,45 +100,60 @@ static void ExecuteDailyCycle(DailyResults *results) {
         k_cyc_to_us_floor64((uint64_t)cycles_elapsed);
 
     (void)printf(
-        "\nRunDailyCycle: %s (%lu cycles, %lu.%03lu ms)\n", Status_ToString(status),
-        (unsigned long)cycles_elapsed, (unsigned long)(elapsed_us / 1000U),
+        "\nRunDailyCycle: %s (%lu cycles, %lu.%03lu ms)\n",
+        Status_ToString(status),
+        (unsigned long)cycles_elapsed,
+        (unsigned long)(elapsed_us / 1000U),
         (unsigned long)(elapsed_us % 1000U));
 
-    /* Print the clock and station date after the calculation, as in v01x */
+    /* Prints the clock and station date after the calculation, as in v01x. */
     Console_PrintCurrentTime();
 
     if (status != STATUS_OK) {
         PrintTrace(&results->trace);
-        (void)fprintf(stderr,
-                      "\nRunDailyCycle failed at %s: %s.\n",
-                      failed_step, Status_ToString(status));
+        (void)fprintf(
+            stderr,
+            "\nRunDailyCycle failed at %s: %s.\n",
+            failed_step, Status_ToString(status));
         return;
     }
 
     (void)printf(
         "\nRunDailyCycle OK\n"
         "Station date used by calculation: %04u-%02u-%02u\n\n",
-        (unsigned)results->date.year, (unsigned)results->date.month,
+        (unsigned)results->date.year,
+        (unsigned)results->date.month,
         (unsigned)results->date.day);
 
     PrintReport(results);
 }
 
 int main(void) {
-    (void)printf("\nEvapotranspiration Firmware | Zephyr RTOS 4.5.0 | STM32F446RE\n");
+
+    (void)printf(
+        "\nEvapotranspiration Firmware | Zephyr RTOS 4.5.0 | STM32F446RE\n");
 
     StatusLed_Init();
 
     const Status rtc_status = RTC_Init();
     (void)printf("\nRTC init: %s\n", Status_ToString(rtc_status));
 
-    Console_Init();
+    /* Captures an early UTC/monotonic sync when RTC time is trusted. */
+    MeasurementTimestamp startup_timestamp;
+    (void)TimeProvider_ReadMeasurementTimestamp(&startup_timestamp);
 
+    const Status measurement_status = AirMeasurementProvider_Init();
+    (void)printf(
+        "BME280 provider init: %s\n", Status_ToString(measurement_status));
+
+    Console_Init();
     static DailyResults results;
 
     for (;;) {
+
         if (Console_Poll()) {
             ExecuteDailyCycle(&results);
+
         } else {
             /* RX is interrupt-driven, so sleeping does not lose UART bytes. */
             k_sleep(K_MSEC(10));

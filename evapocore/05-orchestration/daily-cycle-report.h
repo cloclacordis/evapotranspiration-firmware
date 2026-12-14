@@ -12,9 +12,9 @@ extern "C" {
 
 #include "daily-cycle.h"
 
-/** @brief Writes acquisition diagnostics and a cycle report to `stdio`. */
-void PrintTrace(const DailyCycleTrace *trace);
-void PrintReport(const DailyResults *results);
+/* Writes acquisition diagnostics and a cycle report to `stdio`. */
+void PrintTrace(const DailyCycleTrace *trace);  /**< Writes acquisition diagnostics. */
+void PrintReport(const DailyResults *results);  /**< Writes cycle report. */
 
 #ifdef __cplusplus
 }

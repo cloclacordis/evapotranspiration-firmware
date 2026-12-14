@@ -3,33 +3,33 @@
 
 /**
  * @file  air-temperature-read.c
- * @brief Recording instant air temperature values ​​into `TemperatureSample` struct.
+ * @brief Validates provider-supplied temperature samples.
  */
 
-#include <stdint.h>
 #include <stddef.h>
 
 #include "air-temperature-read.h"
-#include "../../02-providers/023-time/time-provider.h"
+#include "03-validation/032-validation/validation.h"
 
-/* Simulated air temperature in 0.01 degC (20.00). */
-#define TEMPERATURE_SENSOR_MOCK_INSTANT   ((int32_t)2000)
-
-Status Temperature_ReadInstant(TemperatureSample *temperature_sample) {
+Status Temperature_ValidateSample(TemperatureSample *temperature_sample) {
+    
     if (temperature_sample == NULL) {
         return STATUS_NULL_POINTER;
     }
 
-    uint32_t timestamp = 0U;
-    const Status time_status = TimeProvider_ReadTimestamp(&timestamp);
-
-    if (time_status != STATUS_OK) {
-        return time_status;
+    if (temperature_sample->status != STATUS_OK) {
+        return temperature_sample->status;
     }
 
-    temperature_sample->temperature_centi_c = TEMPERATURE_SENSOR_MOCK_INSTANT;
-    temperature_sample->timestamp_utc_s     = timestamp;
-    temperature_sample->source              = VALUE_SOURCE_SIMULATED;
+    if (temperature_sample->source == VALUE_SOURCE_UNAVAILABLE) {
+        temperature_sample->status  = STATUS_INVALID_VALUE;
+        return temperature_sample->status;
+    }
+
+    if (!ValidTemperatureCentiC(temperature_sample->temperature_centi_c)) {
+        temperature_sample->status  = STATUS_INVALID_VALUE;
+        return temperature_sample->status;
+    }
 
     return STATUS_OK;
 }

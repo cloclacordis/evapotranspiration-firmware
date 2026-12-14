@@ -15,8 +15,8 @@ extern "C" {
 
 #include <stdint.h>
 
-#include "../../03-validation/033-status/status.h"
-#include "../../03-validation/031-value-source/value-source.h"
+#include "03-validation/033-status/status.h"
+#include "03-validation/031-value-source/value-source.h"
 
 /** @brief Instant illuminance sample. */
 typedef struct {

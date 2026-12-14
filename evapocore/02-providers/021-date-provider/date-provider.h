@@ -1,6 +1,10 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/**
+ * @file  date-provider.h
+ * @brief Current calendar date.
+ */
 
 #ifndef DATE_PROVIDER_H
 #define DATE_PROVIDER_H
@@ -10,7 +14,7 @@ extern "C" {
 #endif
 
 #include <stdint.h>
-#include "../../03-validation/033-status/status.h"
+#include "03-validation/033-status/status.h"
 
 typedef struct {
     uint16_t year;
@@ -21,14 +25,14 @@ typedef struct {
 /**
  * @brief Reads the current calendar date for the configured station.
  *
- * The UTC timestamp comes from TimeProvider_ReadTimestamp(). The station date
- * is derived using CONFIG_STATION_UTC_OFFSET_MIN; the host computer's time zone
+ * The UTC timestamp comes from `TimeProvider_ReadTimestamp()`. The station date
+ * is derived using `CONFIG_STATION_UTC_OFFSET_MIN`; the host computer's time zone
  * and daylight-saving rules do not affect the result.
  *
  * @param[out] date Destination for the date. Must not be NULL.
  *
- * @retval STATUS_OK            *date is valid.
- * @retval STATUS_NULL_POINTER  date was NULL.
+ * @retval STATUS_OK            @p *date is valid.
+ * @retval STATUS_NULL_POINTER  @p  date was NULL.
  * @retval STATUS_UNAVAILABLE   A trusted timestamp is not available.
  * @retval STATUS_INVALID_VALUE The timestamp/offset could not be converted.
  */

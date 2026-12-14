@@ -96,7 +96,7 @@ def set_time_from_host(port):
 
         if line.startswith("SET-UTC:"):
             status = line.split(":", 1)[1].strip()
-            if status != "STATUS_OK":
+            if status != "STATUS OK":
                 raise RuntimeError("MCU rejected SET-UTC: " + status)
         elif line.startswith("RTC state: "):
             state = line.split(":", 1)[1].strip()
@@ -107,10 +107,10 @@ def set_time_from_host(port):
         elif line.startswith(("Station date:", "Station date unavailable:")):
             station_line_seen = True
 
-        if status == "STATUS_OK" and state is not None and utc_text is not None and station_line_seen:
+        if status == "STATUS OK" and state is not None and utc_text is not None and station_line_seen:
             break
 
-    if status != "STATUS_OK":
+    if status != "STATUS OK":
         raise RuntimeError("Timed out waiting for SET-UTC acknowledgement.")
     if state != "RTC_STATE_TRUSTED":
         raise RuntimeError("RTC did not become trusted; state: " + str(state))

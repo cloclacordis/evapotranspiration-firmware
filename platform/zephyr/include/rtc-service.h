@@ -1,6 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/** @file rtc-service.h */
 
 #ifndef RTC_SERVICE_H
 #define RTC_SERVICE_H
@@ -14,10 +15,10 @@ extern "C" {
 
 /** @brief RTC calendar and time trust state. */
 typedef enum {
-    RTC_STATE_CLOCK_FAULT = 0, /**< RTC clock is unavailable or not ticking. */
-    RTC_STATE_NOT_SET,         /**< Clock is operational, but calendar is not initialized. */
-    RTC_STATE_UNCONFIRMED,     /**< Calendar is initialized, but time cannot be trusted. */
-    RTC_STATE_TRUSTED          /**< Calendar and time pass all trust checks. */
+    RTC_STATE_CLOCK_FAULT = 0,  /**< RTC clock is unavailable or not ticking. */
+    RTC_STATE_NOT_SET,          /**< Clock is operational, but calendar is not initialized. */
+    RTC_STATE_UNCONFIRMED,      /**< Calendar is initialized, but time cannot be trusted. */
+    RTC_STATE_TRUSTED           /**< Calendar and time pass all trust checks. */
 } RTCState;
 
 /**
@@ -35,14 +36,6 @@ Status RTC_Init(void);
  * @return Current RTCState.
  */
 RTCState RTC_GetState(void);
-
-/**
- * @brief Returns a human-readable name for an RTC state.
- *
- * @param[in] state RTC state.
- * @return Static string representing the state.
- */
-const char *RTCState_ToString(RTCState state);
 
 /**
  * @brief Reads the current trusted UTC timestamp.
@@ -66,6 +59,14 @@ Status RTC_ReadEpoch(uint32_t *out_epoch);
  * @retval STATUS_INTERNAL_ERROR Operation or verification failed.
  */
 Status RTC_SetEpoch(uint32_t epoch_utc);
+
+/**
+ * @brief Returns a human-readable name for an RTC state.
+ *
+ * @param[in] state RTC state.
+ * @return Static string representing the state.
+ */
+const char *RTCState_ToString(RTCState state);
 
 #ifdef __cplusplus
 }

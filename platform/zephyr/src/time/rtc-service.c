@@ -1,6 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/** @file rtc-service.c */
 
 #include <errno.h>
 #include <stdbool.h>
@@ -67,7 +68,6 @@ static bool BackupReadU32(const size_t offset, uint32_t *out_value) {
     }
 
     *out_value = sys_get_le32(bytes);
-
     return true;
 }
 
@@ -154,7 +154,6 @@ static bool RefreshClockHealthLocked(void) {
 
         s_clock_alive = false;
         (void)InvalidateTrustMarker();
-
         return false;
     }
 
@@ -202,7 +201,6 @@ static int ReadCalendarEpoch(uint32_t *out_epoch) {
     }
 
     *out_epoch = epoch;
-
     return 0;
 }
 
@@ -466,6 +464,5 @@ Status RTC_SetEpoch(const uint32_t epoch_utc) {
     }
 
     k_mutex_unlock(&s_rtc_service_lock);
-
     return STATUS_OK;
 }

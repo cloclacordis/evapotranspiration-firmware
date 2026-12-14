@@ -6,11 +6,31 @@ project(FAO56 C)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+set(EVAPOCORE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 option(ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
+function(enable_sanitizers target)
+
+    if(ENABLE_SANITIZERS)
+
+        target_compile_options(${target} PRIVATE
+            -fsanitize=address,undefined
+            -fno-omit-frame-pointer
+            -g
+        )
+
+        target_link_options(${target} PRIVATE
+            -fsanitize=address,undefined
+        )
+
+    endif()
+
+endfunction()
+
 # Source code files.
 set(FAO56_SOURCES
+
         01-measurement/011-air-temperature-read/air-temperature-read.c
         01-measurement/011-air-temperature-read/air-temperature-read.h
 
@@ -26,6 +46,12 @@ set(FAO56_SOURCES
         01-measurement/015-wind-speed-read/wind-speed-read.c
         01-measurement/015-wind-speed-read/wind-speed-read.h
 
+        01-measurement/016-air-measurement-batch/air-measurement-batch.c
+        01-measurement/016-air-measurement-batch/air-measurement-batch.h
+        01-measurement/016-air-measurement-batch/air-measurement-provider.h
+
+        01-measurement/016-air-measurement-batch/air-measurement-provider-host.c
+
         02-providers/021-date-provider/date-provider.c
         02-providers/021-date-provider/date-provider.h
 
@@ -33,6 +59,7 @@ set(FAO56_SOURCES
 
         02-providers/023-time/calendar-time.c
         02-providers/023-time/calendar-time.h
+        02-providers/023-time/time-provider.c
         02-providers/023-time/time-provider.h
 
         02-providers/023-time/time-provider-host.c
@@ -104,6 +131,7 @@ set(FAO56_SOURCES
 
 # Target 1: application binary (orchestration).
 add_executable(fao56_app
+
         ${FAO56_SOURCES}
         05-orchestration/main-evapocore.c
 )
@@ -125,6 +153,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(unity)
 
 add_executable(fao56_test
+
         ${FAO56_SOURCES}
         06-test/test-config.h
         06-test/main-evapocore-test.c
@@ -135,21 +164,10 @@ target_compile_definitions(unity PUBLIC UNITY_INCLUDE_DOUBLE)
 target_compile_options(fao56_test PRIVATE -Wall -Wextra -Wpedantic
         -Wfloat-equal -Wconversion -Wshadow -Werror)
 
-if(ENABLE_SANITIZERS)
-    target_compile_options(fao56_test PRIVATE
-            -fsanitize=address,undefined
-            -fno-omit-frame-pointer
-            -g
-    )
-
-    target_link_options(fao56_test PRIVATE
-            -fsanitize=address,undefined
-    )
-endif()
-
 # Target 3: Gregorian conversion and the platform-independent time API tests;
-# a deterministic `TimeProvider_ReadTimestamp()` test double .
+# a deterministic `TimeProvider_ReadTimestamp()` test double.
 add_executable(fao56_time_test
+
         06-test/time-test.c
         03-validation/033-status/status.c
         02-providers/023-time/calendar-time.c
@@ -161,8 +179,59 @@ set_target_properties(fao56_time_test PROPERTIES C_EXTENSIONS OFF)
 target_compile_options(fao56_time_test PRIVATE -Wall -Wextra -Wpedantic
         -Wfloat-equal -Wconversion -Wshadow -Werror)
 
+# Target 4: air-channel batch-to-domain contract tests.
+add_executable(measurement_test
+
+        01-measurement/011-air-temperature-read/air-temperature-read.c
+        01-measurement/012-air-humidity-read/air-humidity-read.c
+        01-measurement/013-atm-pressure-read/atm-pressure-read.c
+
+        01-measurement/016-air-measurement-batch/air-measurement-batch.c
+
+        02-providers/023-time/time-provider.c
+        
+        03-validation/031-value-source/value-source.c
+        03-validation/032-validation/validation.c
+        03-validation/033-status/status.c
+
+        06-test/measurement-test.c
+)
+
+target_link_libraries(measurement_test m unity)
+set_target_properties(measurement_test PROPERTIES C_EXTENSIONS OFF)
+target_compile_options(measurement_test PRIVATE -Wall -Wextra -Wpedantic
+        -Wfloat-equal -Wconversion -Wshadow -Werror)
+
+foreach(tgt fao56_app fao56_test fao56_time_test measurement_test)
+        target_include_directories(${tgt} PRIVATE "${EVAPOCORE_DIR}")
+endforeach()
+
+# Target 5: BME280 Q31 conversion tests.
+add_executable(bme280_q31_conversion_test
+
+        "${CMAKE_CURRENT_SOURCE_DIR}/../tests/platform/bme280-q31-conversion-test.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../platform/zephyr/src/sensors/bme280-q31-conversion.c"
+)
+
+target_include_directories(bme280_q31_conversion_test PRIVATE
+
+        "${CMAKE_CURRENT_SOURCE_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../platform/zephyr/include"
+)
+
+target_link_libraries(bme280_q31_conversion_test PRIVATE unity)
+set_target_properties(bme280_q31_conversion_test PROPERTIES C_EXTENSIONS OFF)
+target_compile_options(bme280_q31_conversion_test PRIVATE -Wall -Wextra -Wpedantic
+        -Wfloat-equal -Wconversion -Wshadow -Werror)
+
+enable_sanitizers(fao56_test)
+enable_sanitizers(fao56_time_test)
+enable_sanitizers(measurement_test)
+enable_sanitizers(bme280_q31_conversion_test)
 
 # CTest.
 enable_testing()
 add_test(NAME fao56_suite COMMAND fao56_test)
 add_test(NAME fao56_time_suite COMMAND fao56_time_test)
+add_test(NAME measurement_contract_suite COMMAND measurement_test)
+add_test(NAME bme280_conversion_suite COMMAND bme280_q31_conversion_test)

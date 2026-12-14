@@ -1,14 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
 
-/** @file main-evapocore.c */
+/**
+ * @file  main-evapocore.c
+ * @brief EvapoCore computations entry point for the host run.
+ */
 
 #include <stdio.h>
 
 #include "daily-cycle.h"
 #include "daily-cycle-report.h"
 
-#include "../03-validation/033-status/status.h"
+#include "03-validation/033-status/status.h"
 
 /**
  * @brief Reports a `RunDailyCycle()` failure and produces the process
@@ -21,17 +24,24 @@
  * @param[in] results     Partially filled results from the failed
  *                        run; only `results->trace` is read. Must not
  *                        be NULL.
+ *
  * @param[in] failed_step Name of the step that failed, as set by
  *                        `RunDailyCycle()` via out_failed_step. Must
  *                        not be NULL.
+ *
  * @param[in] status      The Status value returned by `RunDailyCycle()`.
  *
  * @return 1, unconditionally (used directly as the process exit code).
  */
-static int PrintStatusAndReturn(const DailyResults *results, const char *failed_step, const Status status) {
-    PrintTrace(&results->trace);    /* Print diagnostics captured before the failure, if any. */
-    (void)fprintf(stderr, "Daily cycle failed at %s: %s\n", failed_step, Status_ToString(status));
-    
+static int PrintStatusAndReturn(const DailyResults *results,
+    const char *failed_step, const Status status) {
+
+    /* Print diagnostics captured before the failure, if any. */
+    PrintTrace(&results->trace);
+
+    (void)fprintf(stderr, "Daily cycle failed at %s: %s\n",
+        failed_step, Status_ToString(status));
+
     return 1;
 }
 
@@ -45,8 +55,9 @@ static int PrintStatusAndReturn(const DailyResults *results, const char *failed_
  * @return 0 on success (`STATUS_OK`); 1 if `RunDailyCycle()` failed.
  */
 int main(void) {
+
     DailyResults results;
-    
+
     const char *failed_step = "unknown";
     const Status status = RunDailyCycle(&results, &failed_step);
 
@@ -55,6 +66,5 @@ int main(void) {
     }
 
     PrintReport(&results);
-
     return 0;
 }

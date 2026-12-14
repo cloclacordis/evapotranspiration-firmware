@@ -11,10 +11,16 @@ extern "C" {
 #endif
 
 #include "daily-cycle.h"
+#include "03-validation/033-status/status.h"
 
-Status DailyCycle_Initialize(DailyResults *results, const char **failed_step);
-Status DailyCycle_Acquire(DailyResults *results, const char **failed_step);
-Status DailyCycle_Calculate(DailyResults *results, const char **failed_step);
+Status DailyCycle_Initialize(DailyResults *results,
+    const char **failed_step);
+
+Status DailyCycle_Acquire(DailyResults *results,
+    const char **failed_step);
+
+Status DailyCycle_Calculate(DailyResults *results,
+    const char **failed_step);
 
 #ifdef __cplusplus
 }

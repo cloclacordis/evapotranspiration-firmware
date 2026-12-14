@@ -3,7 +3,7 @@
 
 /**
  * @file  atm-pressure-read.h
- * @brief Instant atmospheric pressure measurement interface.
+ * @brief Atmospheric-pressure sample type and channel-specific validation contract.
  */
 
 #ifndef ATM_PRESSURE_READ_H
@@ -15,22 +15,32 @@ extern "C" {
 
 #include <stdint.h>
 
-#include "../../03-validation/033-status/status.h"
-#include "../../03-validation/031-value-source/value-source.h"
+#include "02-providers/023-time/time-provider.h"
+
+#include "03-validation/033-status/status.h"
+#include "03-validation/031-value-source/value-source.h"
 
 /** @brief Stores an instant atmospheric pressure sample (Pa). */
 typedef struct {
-    uint32_t    pressure_pa;      /**< Atmospheric pressure in Pa. */
-    uint32_t    timestamp_utc_s;  /**< Sample acquisition UTC timestamp in seconds. */
-    ValueSource source;           /**< Origin or source of the pressure value. */
+    uint32_t             pressure_pa;      /**< Atmospheric pressure in Pa. */
+    MeasurementTimestamp timestamp;        /**< Acquisition time UTC in seconds. */
+    ValueSource          source;           /**< Origin of the pressure value. */
+    Status               status;           /**< Acquisition and validation result. */
 } PressureSample;
 
 /**
- * @brief Reads an instantaneous atmospheric pressure value from the sensor adapter.
- * @param[out] pressure_sample Pointer to the structure that stores an atmospheric pressure sample.
- *                             Must not be NULL.
+ * @brief Validates the value already stored in a pressure sample.
+ *
+ * The function does not acquire data. It preserves the timestamp and provenance,
+ * and validate/changes status. Changes status to `STATUS_INVALID_VALUE` when
+ * the measured pressure is outside the accepted terrestrial range.
+ *
+ * @param[in,out] pressure_sample Sample returned by the selected measurement provider.
+ *                The sample is populated by the active measurement provider.
+ *
+ * @return The channel status, a validation/acquisition error.
  */
-Status Pressure_ReadInstant(PressureSample *pressure_sample);
+Status Pressure_ValidateSample(PressureSample *pressure_sample);
 
 #ifdef __cplusplus
 }

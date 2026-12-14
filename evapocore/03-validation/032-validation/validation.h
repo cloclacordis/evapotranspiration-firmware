@@ -1,6 +1,10 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/**
+ * @file  validation.h
+ * @brief Declarations for physical-range and domain-value validation.
+ */
 
 #ifndef VALIDATION_H
 #define VALIDATION_H
@@ -16,7 +20,7 @@ extern "C" {
  * @brief Checks whether a value is within the accepted
  *        air-temperature range.
  *
- * @param[in] value Candidate temperature [C].
+ * @param[in] value Candidate temperature in C.
  *
  * @return true iff isfinite(value) && -100.0 <= value <= 100.0.
  *
@@ -26,21 +30,42 @@ extern "C" {
 bool ValidTemperatureC(double value);
 
 /**
+ * @brief Checks air temperature in 0.01 degC without
+ *        floating-point conversion.
+ */
+bool ValidTemperatureCentiC(int32_t value_centi_c);
+
+/**
  * @brief Checks whether a value is a valid relative humidity.
  *
- * @param[in] value Candidate relative humidity [%].
+ * @param[in] value Candidate relative humidity in %.
  *
  * @return true iff isfinite(value) && 0.0 <= value <= 100.0.
  */
 bool ValidHumidityPercent(double value);
 
+/** @brief Checks relative humidity in 0.01 percent RH. */
+bool ValidHumidityCentiPct(uint16_t value_centi_pct);
+
+/**
+ * @brief Checks whether pressure is within the corridor.
+ *
+ * @param value_pa Candidate pressure in Pa.
+ *
+ * @return true iff 30000 <= value <= 120000 Pa.
+ *
+ * @note This is an application plausibility bound only.
+ */
+bool ValidPressurePa(uint32_t value_pa);
+
 /**
  * @brief Checks whether a value is a valid latitude, in radians.
  *
- * @param[in] phi Candidate latitude [rad].
+ * @param[in] phi Candidate latitude in rad.
  *
- * @return true iff isfinite(phi) && -pi/2 <= phi <= +pi/2. The full
- *         range, including the poles, is intentionally accepted.
+ * @return true iff `isfinite(phi) && -pi/2 <= phi <= +pi/2`.
+ *         The full range, including the poles,
+ *         is intentionally accepted.
  */
 bool ValidLatitudeRad(double phi);
 

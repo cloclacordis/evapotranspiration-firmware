@@ -62,12 +62,12 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-To run the FAO-56 computation core test suite with AddressSanitizer and UndefinedBehaviorSanitizer:
+To run the FAO-56 computation core test suites with AddressSanitizer and UndefinedBehaviorSanitizer:
 
 ```bash
 cmake -S evapocore -B build-sanitize -DENABLE_SANITIZERS=ON
-cmake --build build-sanitize --target fao56_test
-ctest --test-dir build-sanitize -R '^fao56_suite$' --output-on-failure
+cmake --build build-sanitize
+ctest --test-dir build-sanitize --output-on-failure
 ```
 
 ## License

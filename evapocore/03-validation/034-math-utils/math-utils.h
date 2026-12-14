@@ -1,6 +1,7 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Tim Alexeenko
- * E-mail: <cloclacordis@proton.me> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
+
+/** @file math-utils.h */
 
 #ifndef MATH_UTILS_H
 #define MATH_UTILS_H
@@ -9,7 +10,6 @@
 extern "C" {
 #endif
 
-/* Portable math constants */
 #define PI          (3.14159265358979323846)
 #define DEG_TO_RAD  (PI / 180.0)
 #define RAD_TO_DEG  (180.0 / PI)
