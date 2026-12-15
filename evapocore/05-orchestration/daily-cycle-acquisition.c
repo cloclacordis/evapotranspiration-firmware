@@ -140,7 +140,10 @@ Status DailyCycle_Acquire(DailyResults *results,
     const Status pressure_status =
         Pressure_ValidateSample(&results->air_measurements.pressure);
 
-    /* Legacy accumulators require trusted UTC timestamps. */
+    /*
+     * Legacy accumulators require usable UTC timestamps:
+     * `TRUSTED` or the same-boot `HOLDOVER`.
+     */
     if ((temperature_status == STATUS_OK) &&
         (results->air_measurements.temperature.timestamp.quality ==
          MEASUREMENT_TIME_UNAVAILABLE)) {
@@ -275,7 +278,7 @@ Status DailyCycle_Acquire(DailyResults *results,
     }
 
     /*
-     * Host demonstration only.
+     * Diagnostic simulation only.
      * MCU sampling will feed this accumulator periodically.
      */
     for (uint32_t i = 0U; i < DAILY_CYCLE_MOCK_LUX_SAMPLE_COUNT; ++i) {
