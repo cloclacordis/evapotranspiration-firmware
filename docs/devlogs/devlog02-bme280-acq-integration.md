@@ -22,7 +22,7 @@
 
 ## Hardware result
 
-**Target:** NUCLEO-F446RE (STM32F446RE), Zephyr RTOS 4.5.0, BME280-M (see [schematics](https://www.hestore.hu/prod_10039068.html) below).
+**Target:** NUCLEO-F446RE (STM32F446RE), Zephyr RTOS 4.5.0, BME280-M (see [`schematics`](https://www.hestore.hu/prod_10039068.html) below).
 
 ![](../assets/0201-bme280-m-schematics.jpg)
 
