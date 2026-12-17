@@ -18,9 +18,9 @@
 - FAO-56 test executable: **59 tests, 0 failures**.  
 - Zephyr firmware built and flashed with OpenOCD.  
 - Image memory usage: **82,048 B FLASH**, **11,040 B RAM**.  
-- RTC UTC commissioning and hardware read-back verified; host/read-back difference reported as **0.7 s**.
+- RTC UTC commissioning and hardware read-back verified; host/read-back difference reported as **0.4 s**.
 
-## Hardware result
+## Hardware result (see update)
 
 **Target:** NUCLEO-F446RE (STM32F446RE), Zephyr RTOS 4.5.0, BME280-M (see [`schematics`](https://www.hestore.hu/prod_10039068.html) below).
 
@@ -47,3 +47,29 @@ The BME280 does not acknowledge its I2C address.
 Both PulseView captures show `START`, address `0x76` with write direction (wire byte `0xEC`), `NACK` and `STOP`. No register byte (`0xD0`) is transmitted after the address `NACK`.
 
 It does not yet distinguish an I2C1/pin/wiring/electrical issue from a fault in the BME280 module or its level-shifter/power circuitry. The standalone I2C probe bypasses EvapoCore, the application adapter and the Zephyr BME280 sensor driver. The repeated address-phase `NACK` therefore does not point to the application-level logic.
+
+## Hardware result update
+
+The I2C issue was caused by poor physical contact: the Dupont jumper contacts were not firmly seated against the BME280-M module pins.
+
+**Hardware validation:**
+
+- BME280 acknowledged I2C address `0x76`.  
+- Chip ID register `0xD0` was successfully read: `0x60` (BME280).  
+- Software reset and subsequent status-register transactions completed successfully.  
+- The Zephyr BME280 driver and application provider initialized successfully.  
+- `RunDailyCycle` completed with `STATUS OK`.
+
+![](../assets/0206-bme280-i2c-probe-1.png)  
+![](../assets/0207-bme280-i2c-probe-2.png)
+
+---
+
+**Acquisition results:**
+
+- Air temperature, relative humidity and atmospheric pressure were acquired from the physical sensor (`MEASURED`).  
+- Wind speed and illuminance remain simulated.  
+- The current ETo output is diagnostic and is not yet a validated daily result; autonomous acquisition and temporal aggregation are not implemented.
+
+![](../assets/0208-daily-calculation-1.png)  
+![](../assets/0209-daily-calculation-2.png)
