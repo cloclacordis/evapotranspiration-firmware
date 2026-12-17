@@ -8,7 +8,7 @@
 
 The firmware is built around a portable C17 computation core originally developed and documented as [`EvapoCore`](https://github.com/cloclacordis/evapocore). The computation core remains independent of Zephyr; the platform layer provides the target-specific services.
 
-The current baseline targets the **STM32F446RE Nucleo-64** and **Zephyr RTOS 4.5.0**. The application is **in active development** (sensor inputs are currently emulated).
+The current target is the **STM32F446RE Nucleo-64** with **Zephyr RTOS 4.5.0**. The project is **in active development**. The Zephyr build is configured to acquire air temperature, relative humidity and pressure from a BME280 over I2C1. Wind and illuminance remain simulated. Host builds use simulated air measurements. Autonomous sampling/temporal aggregation and persistent storage are not implemented yet.
 
 ## Build and run
 
@@ -50,7 +50,7 @@ python -m pip install -r tools/rtc/requirements.txt
 python tools/rtc/rtc-set.py --port /dev/ttyACM0
 ```
 
-See [`devlog`](docs/devlogs/devlog01-zephyr-baseline-port.md) for details of the build, flashing, and hardware verification.
+See the [`Zephyr baseline port log`](docs/devlogs/devlog01-zephyr-baseline-port.md) and the [`BME280 acquisition integration log`](docs/devlogs/devlog02-bme280-acq-integration.md) for implementation and verification details.
 
 ## Computation core build, run, and test
 

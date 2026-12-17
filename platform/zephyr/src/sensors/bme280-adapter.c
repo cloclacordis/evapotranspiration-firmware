@@ -148,9 +148,17 @@ Status AirMeasurementProvider_ReadBatch(AirMeasurementBatch *batch) {
     const int read_ret = sensor_read(&s_bme280_iodev, &s_bme280_rtio,
         encoded.bytes, sizeof(encoded.bytes));
 
-    /* Timestamp completion of the acquisition attempt, including failed reads. */
+    Status result;
+
+    if (read_ret != 0) {
+        LOG_ERR("sensor_read failed: %d", read_ret);
+        result = MapDriverError(read_ret);
+        goto unlock;
+    }
+
+    /* Timestamp completion of a successful acquisition. */
     MeasurementTimestamp timestamp;
-    Status result = TimeProvider_ReadMeasurementTimestamp(&timestamp);
+    result = TimeProvider_ReadMeasurementTimestamp(&timestamp);
 
     if (result != STATUS_OK) {
         LOG_ERR("Measurement timestamp unavailable: %d", result);
@@ -161,12 +169,6 @@ Status AirMeasurementProvider_ReadBatch(AirMeasurementBatch *batch) {
     batch->temperature.timestamp = timestamp;
     batch->humidity.timestamp = timestamp;
     batch->pressure.timestamp = timestamp;
-
-    if (read_ret != 0) {
-        LOG_ERR("sensor_read failed: %d", read_ret);
-        result = MapDriverError(read_ret);
-        goto unlock;
-    }
 
     struct sensor_q31_data temperature_data = {0};
     struct sensor_q31_data humidity_data = {0};

@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* SPDX-FileCopyrightText:  2026 Tim Alexeenko */
 
-/** @file bme-q31-conversion-test.c */
+/** @file bme280-q31-conversion-test.c */
 
 #include <stddef.h>
 #include "unity.h"
 
 #include "03-validation/033-status/status.h"
-#include "../platform/zephyr/include/bme280-q31-conversion.h"
+#include "bme280-q31-conversion.h"
 
 void setUp(void) {}
 void tearDown(void) {}
